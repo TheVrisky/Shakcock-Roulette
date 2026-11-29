@@ -1,0 +1,118 @@
+/* Shakcock Roulette — reusable components: buttons, panels, toasts */
+
+/* ---------- Buttons ---------- */
+.menu-btn {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  color: var(--green);
+  font-family: var(--font-stack);
+  font-size: 16px;
+  padding: 14px 10px;
+  cursor: pointer;
+  border-radius: 4px;
+  transition: background 100ms, border-color 100ms, box-shadow 100ms;
+  text-align: center;
+}
+
+.menu-btn:hover {
+  background: var(--green-dark);
+  border-color: var(--green);
+  box-shadow: 0 0 10px rgba(51, 255, 102, 0.25);
+}
+
+.menu-btn:active {
+  background: var(--bg-panel-alt);
+}
+
+.menu-btn-danger {
+  color: var(--red);
+  border-color: #5a1f26;
+}
+
+.menu-btn-danger:hover {
+  background: #2a0e12;
+  border-color: var(--red);
+  box-shadow: 0 0 10px rgba(255, 68, 85, 0.25);
+}
+
+.btn {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-family: var(--font-stack);
+  font-size: 14px;
+  padding: 8px 20px;
+  cursor: pointer;
+  border-radius: 4px;
+  transition: background 100ms, border-color 100ms;
+}
+
+.btn:hover {
+  background: var(--green-dark);
+  border-color: var(--green);
+}
+
+.btn-primary {
+  color: var(--green);
+  border-color: var(--green-dim);
+}
+
+.btn-primary:hover {
+  box-shadow: 0 0 8px rgba(51, 255, 102, 0.3);
+}
+
+.btn-danger {
+  color: var(--red);
+  border-color: #5a1f26;
+}
+
+.btn-danger:hover {
+  background: #2a0e12;
+  border-color: var(--red);
+}
+
+/* ---------- Panels ---------- */
+.panel {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 20px 24px;
+  margin-top: 18px;
+  box-shadow: 0 0 18px rgba(0, 0, 0, 0.5) inset;
+}
+
+.panel-title {
+  color: var(--green);
+  font-size: 18px;
+  margin-bottom: 14px;
+  padding-bottom: 8px;
+  border-bottom: 1px dashed var(--border);
+}
+
+/* ---------- Toasts ---------- */
+.toast-container {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 1000;
+  align-items: center;
+}
+
+.toast {
+  background: var(--bg-panel-alt);
+  border: 1px solid var(--green-dim);
+  color: var(--text);
+  padding: 8px 18px;
+  border-radius: 4px;
+  font-size: 13px;
+  opacity: 0;
+  transition: opacity 150ms;
+  max-width: 80vw;
+}
+
+.toast.toast-error { border-color: var(--red); color: var(--red); }
+.toast.toast-show { opacity: 1; }

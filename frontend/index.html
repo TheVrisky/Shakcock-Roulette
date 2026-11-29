@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Shakcock Roulette</title>
+  <link rel="stylesheet" href="css/main.css">
+  <link rel="stylesheet" href="css/components.css">
+</head>
+<body>
+  <div class="scanlines" aria-hidden="true"></div>
+
+  <header class="app-header">
+    <pre class="ascii-logo" aria-hidden="true">
+ ____  _  _   ___  _  _  ___  _  _   ___  ___  _   __   ___
+/ ___|| || | / _ \| || ||_ _|| \| | / _ \|   \| | / /  / __|
+\___ \| \| || (_) | __ | | || .  || (_) | |) | |/ /  | (__=
+ ___) |\___ |\___/|_||_||___||_|\_| \___/|___/|_|\_\  \___\</pre>
+    <h1 class="app-title">Shakcock Roulette</h1>
+    <div class="app-subtitle">روتینگ شانس، انتخاب هدف، دوئل نوبتی — نسخه LAN</div>
+    <div id="conn-status" class="conn-status" data-state="offline">آفلاین</div>
+  </header>
+
+  <main id="pages" class="pages">
+
+    <!-- ============ MAIN MENU ============ -->
+    <section id="page-main-menu" class="page active" data-page="main-menu">
+      <nav class="menu-grid">
+        <button class="menu-btn" data-nav="create-server">ساخت سرور</button>
+        <button class="menu-btn" data-nav="join-server">پیوستن به سرور</button>
+        <button class="menu-btn" data-nav="settings">تنظیمات</button>
+        <button class="menu-btn" data-nav="help">راهنمای بازی</button>
+        <button class="menu-btn" data-nav="about">درباره برنامه</button>
+        <button class="menu-btn menu-btn-danger" id="btn-quit">خروج</button>
+      </nav>
+      <div class="menu-footer">
+        <span id="app-version">نسخه —</span>
+      </div>
+    </section>
+
+    <!-- ============ SETTINGS ============ -->
+    <section id="page-settings" class="page" data-page="settings">
+      <div class="panel">
+        <h2 class="panel-title">تنظیمات</h2>
+        <form id="settings-form" class="settings-form">
+          <div class="form-row">
+            <label for="set-hearts">قلب اولیه هر بازیکن</label>
+            <input type="number" id="set-hearts" name="initial_hearts" min="1" max="20">
+            <span class="hint">پیش‌فرض: ۵</span>
+          </div>
+          <div class="form-row">
+            <label for="set-mag-min">حداقل اندازه خشاب</label>
+            <input type="number" id="set-mag-min" name="magazine_min" min="2" max="12">
+            <span class="hint">پیش‌فرض: ۴</span>
+          </div>
+          <div class="form-row">
+            <label for="set-mag-max">حداکثر اندازه خشاب</label>
+            <input type="number" id="set-mag-max" name="magazine_max" min="2" max="20">
+            <span class="hint">پیش‌فرض: ۸</span>
+          </div>
+          <div class="form-row">
+            <label for="set-turn-time">زمان هر نوبت (ثانیه)</label>
+            <input type="number" id="set-turn-time" name="turn_time" min="5" max="120">
+            <span class="hint">پیش‌فرض: ۱۵</span>
+          </div>
+          <div class="form-row">
+            <label for="set-reconnect-time">مهلت اتصال مجدد (ثانیه)</label>
+            <input type="number" id="set-reconnect-time" name="reconnect_time" min="5" max="120">
+            <span class="hint">پیش‌فرض: ۱۵</span>
+          </div>
+          <div class="form-row">
+            <label for="set-restart-countdown">شمارش معکوس مسابقه بعد (ثانیه)</label>
+            <input type="number" id="set-restart-countdown" name="restart_countdown" min="3" max="30">
+            <span class="hint">پیش‌فرض: ۵</span>
+          </div>
+          <div class="form-row">
+            <label for="set-sfx">افکت‌های صوتی</label>
+            <input type="checkbox" id="set-sfx" name="sfx_enabled">
+          </div>
+          <div id="settings-errors" class="error-box hidden"></div>
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary">ذخیره تنظیمات</button>
+            <button type="button" class="btn" data-nav="main-menu">بازگشت</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- ============ HELP ============ -->
+    <section id="page-help" class="page" data-page="help">
+      <div class="panel">
+        <h2 class="panel-title">راهنمای بازی</h2>
+        <div class="help-content">
+          <h3>هدف بازی</h3>
+          <p>۲ تا ۸ بازیکن دور یک میز جمع می‌شوند. هر بازیکن ۵ قلب دارد و آخرین بازیکن زنده برنده مسابقه است.</p>
+          <h3>مکانیزم انتخاب هدف و شلیک</h3>
+          <p>در نوبت شما، با بردن موس روی جایگاه بازیکنان زنده، جایگاه مورد نظر زرد می‌شود. <b>کلیک اول</b> بازیکن را به‌عنوان هدف انتخاب می‌کند و <b>کلیک دوم</b> روی همان بازیکن شلیک را انجام می‌دهد. با انتخاب بازیکن دیگر، هدف قبلی لغو می‌شود.</p>
+          <h3>خشاب و مهمات</h3>
+          <p>خشاب بین ۴ تا ۸ فشند دارد؛ ترکیبی از فشنگ واقعی (Live) و مشقی (Blank). ترتیب فشنگ‌ها مخفی است. فشنگ واقعی یک قلب از هدف می‌کاهد؛ فشنگ مشقی بی‌اثر است و نوبت به بازیکن بعدی منتقل می‌شود.</p>
+          <h3>زمان نوبت</h3>
+          <p>هر بازیکن ۱۵ ثانیه فرصت دارد. اگر حرکتی انجام ندهد، نوبت به بازیکن زنده بعدی منتقل می‌شود.</p>
+          <h3>اتصال به شبکه</h3>
+          <p>میزبان سرور می‌سازد و بازیکنان از طریق جست‌وجوی خودکار در شبکه محلی (LAN) یا با وارد کردن دستی IP و پورت به اتاق می‌پیوندند. هیچ اتصال اینترنتی لازم نیست.</p>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn" data-nav="main-menu">بازگشت به منو</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ ABOUT ============ -->
+    <section id="page-about" class="page" data-page="about">
+      <div class="panel">
+        <h2 class="panel-title">درباره برنامه</h2>
+        <p class="about-line">نام برنامه: <span id="about-name">—</span></p>
+        <p class="about-line">نسخه: <span id="about-version">—</span></p>
+        <p class="about-line">پلتفرم: <span id="about-platform">—</span></p>
+        <p class="about-note">
+          بازی چندنفره تحت شبکه محلی با موتور Python و رابط ترمینال رترو.
+          این برنامه کاملاً آفلاین است؛ هیچ اتصال اینترنتی، حساب کاربری یا سرویس ابری استفاده نمی‌کند.
+        </p>
+        <div class="form-actions">
+          <button type="button" class="btn" data-nav="main-menu">بازگشت به منو</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ PLACEHOLDER PAGES (completed in later stages) ============ -->
+    <section id="page-create-server" class="page" data-page="create-server">
+      <div class="panel">
+        <h2 class="panel-title">ساخت سرور</h2>
+        <p class="placeholder-note">ساخت سرور و لابی در مرحله شبکه پروژه فعال می‌شود.</p>
+        <div class="form-actions">
+          <button type="button" class="btn" data-nav="main-menu">بازگشت به منو</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="page-join-server" class="page" data-page="join-server">
+      <div class="panel">
+        <h2 class="panel-title">پیوستن به سرور</h2>
+        <p class="placeholder-note">جست‌وجوی خودکار و اتصال دستی در مرحله شبکه پروژه فعال می‌شود.</p>
+        <div class="form-actions">
+          <button type="button" class="btn" data-nav="main-menu">بازگشت به منو</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <div id="toast-container" class="toast-container"></div>
+
+  <script src="js/ui.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
