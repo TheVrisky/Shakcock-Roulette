@@ -184,23 +184,74 @@
       </div>
     </section>
 
-    <!-- ============ PLACEHOLDER PAGES (completed in later stages) ============ -->
+    <!-- ============ CREATE SERVER (stage 4) ============ -->
     <section id="page-create-server" class="page" data-page="create-server">
       <div class="panel">
         <h2 class="panel-title">ساخت سرور</h2>
-        <p class="placeholder-note">ساخت سرور و لابی در مرحله شبکه پروژه فعال می‌شود.</p>
-        <div class="form-actions">
-          <button type="button" class="btn" data-nav="main-menu">بازگشت به منو</button>
+        <form id="create-server-form" class="settings-form">
+          <div class="form-row">
+            <label for="host-name">نام شما</label>
+            <input type="text" id="host-name" maxlength="20" placeholder="مثلاً مهدی">
+          </div>
+          <div class="form-row">
+            <label for="server-name">نام اتاق</label>
+            <input type="text" id="server-name" maxlength="30" placeholder="پیش‌فرض: اتاق + نام شما">
+          </div>
+          <div id="create-server-errors" class="error-box hidden"></div>
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary" id="btn-create-server">ساخت سرور</button>
+            <button type="button" class="btn" data-nav="main-menu">بازگشت</button>
+          </div>
+        </form>
+        <div id="host-lobby" class="lobby-box hidden">
+          <div class="lobby-line">اتاق: <span id="host-room-name">—</span></div>
+          <div class="lobby-line">پورت: <span id="host-port">—</span> — بازیکنان از طریق جست‌وجوی خودکار یا IP می‌پیوندند</div>
+          <h3 class="lobby-subtitle">بازیکنان</h3>
+          <ul id="host-player-list" class="player-list"></ul>
+          <div id="create-lobby-errors" class="error-box hidden"></div>
+          <div class="form-actions">
+            <button type="button" class="btn btn-primary" id="btn-host-start">شروع مسابقه</button>
+            <button type="button" class="btn btn-danger" id="btn-host-close">بستن سرور</button>
+          </div>
         </div>
       </div>
     </section>
 
+    <!-- ============ JOIN SERVER (stage 4) ============ -->
     <section id="page-join-server" class="page" data-page="join-server">
       <div class="panel">
         <h2 class="panel-title">پیوستن به سرور</h2>
-        <p class="placeholder-note">جست‌وجوی خودکار و اتصال دستی در مرحله شبکه پروژه فعال می‌شود.</p>
+        <form id="join-form" class="settings-form">
+          <div class="form-row">
+            <label for="join-name">نام بازیکن</label>
+            <input type="text" id="join-name" maxlength="20" placeholder="نام شما در بازی">
+          </div>
+          <div class="form-row">
+            <label for="join-ip">IP میزبان</label>
+            <input type="text" id="join-ip" maxlength="15" placeholder="مثلاً ۱۹۲.۱۶۸.۱.۱۰" dir="ltr">
+          </div>
+          <div class="form-row">
+            <label for="join-port">پورت</label>
+            <input type="number" id="join-port" min="1024" max="65535" value="55440">
+          </div>
+          <div id="join-errors" class="error-box hidden"></div>
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary" id="btn-join-manual">اتصال دستی</button>
+            <button type="button" class="btn" data-nav="main-menu">بازگشت</button>
+          </div>
+        </form>
+        <h3 class="lobby-subtitle">سرورهای پیدا شده در شبکه</h3>
+        <ul id="discovered-list" class="player-list"></ul>
         <div class="form-actions">
-          <button type="button" class="btn" data-nav="main-menu">بازگشت به منو</button>
+          <button type="button" class="btn" id="btn-discovery-toggle">شروع جست‌وجوی خودکار</button>
+        </div>
+        <div id="join-lobby" class="lobby-box hidden">
+          <div class="lobby-line">متصل به: <span id="client-room-name">—</span></div>
+          <h3 class="lobby-subtitle">بازیکنان</h3>
+          <ul id="client-player-list" class="player-list"></ul>
+          <div class="form-actions">
+            <button type="button" class="btn btn-danger" id="btn-leave-lobby">خروج از لابی</button>
+          </div>
         </div>
       </div>
     </section>
@@ -212,5 +263,6 @@
   <script src="js/ui.js"></script>
   <script src="js/app.js"></script>
   <script src="js/game.js"></script>
+  <script src="js/network.js"></script>
 </body>
 </html>
