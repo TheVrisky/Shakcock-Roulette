@@ -165,9 +165,45 @@ const Game = (function () {
   }
 
   /* ------------------------------------------------------------------
+   * Test room (stage 5): 1 human + bots, exact same engine and UI
+   * ------------------------------------------------------------------ */
+  function showTestRoomErrors(errors) {
+    const box = $("#test-room-errors");
+    if (!box) return;
+    if (errors && errors.length) {
+      box.textContent = errors.join(" | ");
+      box.classList.remove("hidden");
+    } else {
+      box.classList.add("hidden");
+    }
+  }
+
+  async function startTestRoom(ev) {
+    ev.preventDefault();
+    const name = ($("#test-name").value || "").trim();
+    const botCount = parseInt($("#test-bot-count").value, 10);
+    if (!name) { showTestRoomErrors(["نام شما خالی است"]); return; }
+    const res = await callGame("start_test_room", name, botCount);
+    if (!res) return;
+    if (!res.ok) {
+      showTestRoomErrors([res.error || "شروع اتاق تست ناموفق بود"]);
+      return;
+    }
+    showTestRoomErrors([]);
+    UI.showPage("game");
+    render(res.state);
+  }
+
+  function bindTestRoom() {
+    if (!$("#page-test-room")) return;
+    $("#test-room-form").addEventListener("submit", startTestRoom);
+  }
+
+  /* ------------------------------------------------------------------
    * Game table rendering
    * ------------------------------------------------------------------ */
   let lastState = null;
+  let lastPhase = null;
 
   function seatPosition(i, n) {
     // Seats distributed on an oval, starting from the top, clockwise.
@@ -299,13 +335,60 @@ const Game = (function () {
     return (state.players || []).find((p) => p.seat === seat) || null;
   }
 
+  /* ------------------------------------------------------------------
+   * Turn timer (stage 5): counts down state.turn_seconds; expiry passes
+   * the turn (the bridge routes force_end_turn for every role that may).
+   * ------------------------------------------------------------------ */
+  let timerHandle = null;
+  let timerDeadline = 0;
+
+  function stopTurnTimer() {
+    if (timerHandle !== null) {
+      clearInterval(timerHandle);
+      timerHandle = null;
+    }
+    const el = $("#turn-timer");
+    if (el) el.hidden = true;
+  }
+
+  function startTurnTimer(state) {
+    stopTurnTimer();
+    const el = $("#turn-timer");
+    if (!el) return;
+    const seconds = state.turn_seconds;
+    if (state.phase !== "PLAYING" || !seconds || seconds <= 0) return;
+    timerDeadline = Date.now() + seconds * 1000;
+
+    const tick = () => {
+      const left = Math.max(0, Math.ceil((timerDeadline - Date.now()) / 1000));
+      el.hidden = false;
+      el.textContent = "⏱ " + left + " ثانیه";
+      el.classList.toggle("turn-timer-low", left <= 5);
+      if (left <= 0) {
+        stopTurnTimer();
+        forceEndTurn();
+      }
+    };
+    tick();
+    timerHandle = setInterval(tick, 250);
+  }
+
+  async function forceEndTurn() {
+    const res = await callGame("force_end_turn");
+    if (res && res.ok) render(res.state);
+  }
+
   function render(state) {
     lastState = state;
     renderSeats(state);
     renderCenter(state);
     renderAnnouncements(state);
     renderHint(state);
+    startTurnTimer(state);
     const ended = state.phase === "MATCH_ENDED";
+    // victory sound exactly once per phase transition
+    if (ended && lastPhase !== "MATCH_ENDED" && window.SFX) SFX.play("win");
+    lastPhase = state.phase;
     const overlay = $("#winner-overlay");
     if (overlay) {
       if (ended) {
@@ -352,6 +435,7 @@ const Game = (function () {
       const target = playerBySeat(res.state, result.target_seat);
       if (result.shell === "LIVE") {
         flashSeat(result.target_seat, "hit-live");
+        if (window.SFX) SFX.play(result.target_died ? "death" : "shot");
         UI.toast(
           result.target_died
             ? "شلیک واقعی! " + (target ? target.name : "") + " حذف شد!"
@@ -360,6 +444,7 @@ const Game = (function () {
         );
       } else {
         flashSeat(result.target_seat, "hit-blank");
+        if (window.SFX) SFX.play("blank");
         UI.toast("فشنگ مشقی بود — بی‌اثر");
       }
       render(res.state);
@@ -422,6 +507,7 @@ const Game = (function () {
    * ------------------------------------------------------------------ */
   function init() {
     bindSetup();
+    bindTestRoom();
     bindGamePage();
   }
 

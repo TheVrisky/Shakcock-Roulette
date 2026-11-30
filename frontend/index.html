@@ -28,8 +28,11 @@
     <section id="page-main-menu" class="page active" data-page="main-menu">
       <nav class="menu-grid">
         <button class="menu-btn" data-nav="local-setup">بازی محلی (آزمایشی)</button>
+        <button class="menu-btn" data-nav="test-room">اتاق تست (با ربات‌ها)</button>
         <button class="menu-btn" data-nav="create-server">ساخت سرور</button>
         <button class="menu-btn" data-nav="join-server">پیوستن به سرور</button>
+        <button class="menu-btn" data-nav="history">تاریخچه مسابقات</button>
+        <button class="menu-btn" data-nav="blacklist">بلک‌لیست</button>
         <button class="menu-btn" data-nav="settings">تنظیمات</button>
         <button class="menu-btn" data-nav="help">راهنمای بازی</button>
         <button class="menu-btn" data-nav="about">درباره برنامه</button>
@@ -157,6 +160,7 @@
             <div class="table-center">
               <div class="table-center-title" id="phase-label">—</div>
               <div class="turn-label" id="turn-label">—</div>
+              <div class="turn-timer" id="turn-timer" hidden></div>
               <div class="magazine-status" id="magazine-status">—</div>
               <div class="target-label" id="target-label"></div>
             </div>
@@ -256,11 +260,86 @@
       </div>
     </section>
 
+    <!-- ============ TEST ROOM (stage 5) ============ -->
+    <section id="page-test-room" class="page" data-page="test-room">
+      <div class="panel">
+        <h2 class="panel-title">اتاق تست</h2>
+        <p class="placeholder-note">
+          میدان آزمایشی با ربات‌ها: شما بازیکن جایگاه ۱ هستید و ربات‌ها جای
+          بازیکنان دیگر می‌نشینند. همه‌چیز — موتور، قوانین، خشاب، نوبت‌ها و
+          تابلوی اعلانات — دقیقاً همان بازی واقعی است.
+        </p>
+        <form id="test-room-form" class="settings-form">
+          <div class="form-row">
+            <label for="test-name">نام شما</label>
+            <input type="text" id="test-name" maxlength="20" placeholder="مثلاً مهدی">
+          </div>
+          <div class="form-row">
+            <label for="test-bot-count">تعداد ربات‌ها</label>
+            <select id="test-bot-count">
+              <option value="1">۱ ربات (۲ بازیکن)</option>
+              <option value="2">۲ ربات (۳ بازیکن)</option>
+              <option value="3" selected>۳ ربات (۴ بازیکن)</option>
+              <option value="4">۴ ربات (۵ بازیکن)</option>
+              <option value="5">۵ ربات (۶ بازیکن)</option>
+              <option value="6">۶ ربات (۷ بازیکن)</option>
+              <option value="7">۷ ربات (۸ بازیکن)</option>
+            </select>
+          </div>
+          <div id="test-room-errors" class="error-box hidden"></div>
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary" id="btn-test-start">شروع اتاق تست</button>
+            <button type="button" class="btn" data-nav="main-menu">بازگشت</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- ============ MATCH HISTORY (stage 5) ============ -->
+    <section id="page-history" class="page" data-page="history">
+      <div class="panel">
+        <h2 class="panel-title">تاریخچه مسابقات</h2>
+        <ul id="history-list" class="record-list">
+          <li class="player-item player-none">هنوز مسابقه‌ای ثبت نشده است.</li>
+        </ul>
+        <div class="form-actions">
+          <button type="button" class="btn btn-danger" id="btn-history-clear">پاک کردن تاریخچه</button>
+          <button type="button" class="btn" data-nav="main-menu">بازگشت</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ BLACKLIST (stage 5) ============ -->
+    <section id="page-blacklist" class="page" data-page="blacklist">
+      <div class="panel">
+        <h2 class="panel-title">بلک‌لیست</h2>
+        <p class="placeholder-note">
+          نام‌های این فهرست نمی‌توانند به سرورهای شما بپیوندند. برای لغو
+          مسدودی، نام را از فهرست حذف کنید.
+        </p>
+        <form id="blacklist-form" class="settings-form">
+          <div class="form-row">
+            <label for="blacklist-name">نام برای مسدود کردن</label>
+            <input type="text" id="blacklist-name" maxlength="20" placeholder="نام بازیکن">
+          </div>
+          <div id="blacklist-errors" class="error-box hidden"></div>
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary" id="btn-blacklist-add">افزودن به بلک‌لیست</button>
+            <button type="button" class="btn" data-nav="main-menu">بازگشت</button>
+          </div>
+        </form>
+        <ul id="blacklist-list" class="record-list">
+          <li class="player-item player-none">بلک‌لیست خالی است.</li>
+        </ul>
+      </div>
+    </section>
+
   </main>
 
   <div id="toast-container" class="toast-container"></div>
 
   <script src="js/ui.js"></script>
+  <script src="js/sfx.js"></script>
   <script src="js/app.js"></script>
   <script src="js/game.js"></script>
   <script src="js/network.js"></script>

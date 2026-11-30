@@ -71,12 +71,152 @@
         const res = await window.pywebview.api.save_settings(payload);
         fillSettingsForm(res.settings);
         showSettingsErrors(res.errors);
+        if (window.SFX) SFX.setEnabled(payload.sfx_enabled);
         if (res.ok) UI.toast("تنظیمات ذخیره شد");
         else UI.toast("ذخیره تنظیمات ناموفق بود", "error");
       } catch (err) {
         UI.toast("ذخیره تنظیمات ناموفق بود", "error");
       }
     });
+  }
+
+  /* ------------------------------------------------------------------
+   * Match history page (stage 5)
+   * ------------------------------------------------------------------ */
+  function renderHistory(records) {
+    const list = document.getElementById("history-list");
+    if (!list) return;
+    list.innerHTML = "";
+    if (!records || !records.length) {
+      const li = document.createElement("li");
+      li.className = "player-item player-none";
+      li.textContent = "هنوز مسابقه‌ای ثبت نشده است.";
+      list.appendChild(li);
+      return;
+    }
+    for (const rec of records) {
+      const li = document.createElement("li");
+      li.className = "player-item history-item";
+      const modeLabel = rec.mode === "test" ? "اتاق تست"
+        : rec.mode === "network" ? "شبکه" : "محلی";
+      const title = document.createElement("span");
+      title.textContent = "🏆 " + (rec.winner || "—") +
+        " — " + rec.player_count + " بازیکن (" + modeLabel + ")";
+      const time = document.createElement("span");
+      time.className = "history-time";
+      time.textContent = (rec.ts || "").replace("T", " ");
+      li.appendChild(title);
+      li.appendChild(time);
+      list.appendChild(li);
+    }
+  }
+
+  async function loadHistory() {
+    if (!bridgeReady()) return;
+    try {
+      const res = await window.pywebview.api.get_match_history();
+      if (res && res.ok) renderHistory(res.records);
+    } catch (err) {
+      /* leave the current list as-is */
+    }
+  }
+
+  function bindHistoryPage() {
+    if (!document.getElementById("page-history")) return;
+    document.getElementById("btn-history-clear").addEventListener("click", async () => {
+      if (!bridgeReady()) return;
+      try {
+        const res = await window.pywebview.api.clear_match_history();
+        if (res && res.ok) {
+          renderHistory([]);
+          UI.toast("تاریخچه پاک شد");
+        }
+      } catch (err) {
+        UI.toast("پاک کردن تاریخچه ناموفق بود", "error");
+      }
+    });
+    // refresh every time the page is opened
+    document.querySelector('[data-nav="history"]')
+      .addEventListener("click", loadHistory);
+  }
+
+  /* ------------------------------------------------------------------
+   * Blacklist page (stage 5)
+   * ------------------------------------------------------------------ */
+  function renderBlacklist(entries) {
+    const list = document.getElementById("blacklist-list");
+    if (!list) return;
+    list.innerHTML = "";
+    if (!entries || !entries.length) {
+      const li = document.createElement("li");
+      li.className = "player-item player-none";
+      li.textContent = "بلک‌لیست خالی است.";
+      list.appendChild(li);
+      return;
+    }
+    for (const name of entries) {
+      const li = document.createElement("li");
+      li.className = "player-item blacklist-item";
+      const label = document.createElement("span");
+      label.textContent = name;
+      const removeBtn = document.createElement("button");
+      removeBtn.type = "button";
+      removeBtn.className = "btn btn-danger btn-small";
+      removeBtn.textContent = "حذف";
+      removeBtn.addEventListener("click", async () => {
+        if (!bridgeReady()) return;
+        try {
+          const res = await window.pywebview.api.blacklist_remove(name);
+          if (res && res.ok) renderBlacklist(res.blacklist);
+        } catch (err) {
+          UI.toast("حذف ناموفق بود", "error");
+        }
+      });
+      li.appendChild(label);
+      li.appendChild(removeBtn);
+      list.appendChild(li);
+    }
+  }
+
+  async function loadBlacklist() {
+    if (!bridgeReady()) return;
+    try {
+      const res = await window.pywebview.api.get_blacklist();
+      if (res && res.ok) renderBlacklist(res.blacklist);
+    } catch (err) {
+      /* leave the current list as-is */
+    }
+  }
+
+  function bindBlacklistPage() {
+    const form = document.getElementById("blacklist-form");
+    if (!form) return;
+    form.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const input = document.getElementById("blacklist-name");
+      const errorBox = document.getElementById("blacklist-errors");
+      const name = (input.value || "").trim();
+      if (!bridgeReady()) return;
+      try {
+        const res = await window.pywebview.api.blacklist_add(name);
+        renderBlacklist(res.blacklist);
+        if (errorBox) {
+          if (res.ok) {
+            errorBox.classList.add("hidden");
+            input.value = "";
+            UI.toast("به بلک‌لیست اضافه شد");
+          } else {
+            errorBox.textContent = res.error || "افزودن ناموفق بود";
+            errorBox.classList.remove("hidden");
+          }
+        }
+      } catch (err) {
+        UI.toast("افزودن ناموفق بود", "error");
+      }
+    });
+    // refresh every time the page is opened
+    document.querySelector('[data-nav="blacklist"]')
+      .addEventListener("click", loadBlacklist);
   }
 
   /* ------------------------------------------------------------------
@@ -130,8 +270,11 @@
   function init() {
     bindNavigation();
     bindSettingsForm();
+    bindHistoryPage();
+    bindBlacklistPage();
     initSettings();
     initAbout();
+    if (window.SFX) SFX.init();
     UI.setConnStatus("offline", "آفلاین");
     UI.showPage("main-menu");
   }
