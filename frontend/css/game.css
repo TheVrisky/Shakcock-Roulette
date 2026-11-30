@@ -1,0 +1,283 @@
+/* Shakcock Roulette — game table, seats, announcement board (stage 3) */
+
+/* ---------- Layout: table + announcements side by side ---------- */
+.page-game { width: 100%; }
+
+.game-layout {
+  display: flex;
+  gap: 16px;
+  align-items: stretch;
+  flex-wrap: wrap;
+}
+
+.game-table-wrap {
+  flex: 1 1 520px;
+  min-width: 320px;
+}
+
+.announce-panel {
+  flex: 1 1 260px;
+  min-width: 240px;
+  max-width: 380px;
+  margin-top: 0;
+  padding: 14px 16px;
+}
+
+@media (max-width: 860px) {
+  .announce-panel { max-width: none; }
+}
+
+/* ---------- Table ---------- */
+.game-table {
+  position: relative;
+  width: 100%;
+  max-width: 640px;
+  aspect-ratio: 4 / 3;
+  margin: 0 auto;
+  border-radius: 50% / 42%;
+  background: radial-gradient(ellipse at center, #0d1f10 0%, #081408 70%);
+  border: 2px solid var(--border);
+  box-shadow:
+    0 0 24px rgba(51, 255, 102, 0.12),
+    0 0 40px rgba(0, 0, 0, 0.6) inset;
+}
+
+.table-center {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 44%;
+  text-align: center;
+  color: var(--gray);
+}
+
+.table-center-title {
+  font-size: 12px;
+  letter-spacing: 1px;
+  color: var(--green-dim);
+}
+
+.turn-label {
+  color: var(--green);
+  font-size: clamp(14px, 2.2vw, 18px);
+  font-weight: 700;
+  margin-top: 6px;
+  text-shadow: 0 0 8px rgba(51, 255, 102, 0.35);
+}
+
+.magazine-status {
+  margin-top: 6px;
+  font-size: 12px;
+}
+
+.target-label {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--yellow);
+  min-height: 18px;
+}
+
+/* ---------- Seats ---------- */
+.seat {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 132px;
+  max-width: 30vw;
+  z-index: 2;
+}
+
+.seat-card {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px 6px;
+  text-align: center;
+  transition: border-color 100ms, box-shadow 100ms, background 100ms;
+  user-select: none;
+}
+
+.seat-name {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.seat-hearts {
+  margin-top: 4px;
+  font-size: 12px;
+  letter-spacing: 2px;
+  color: var(--red);
+  direction: ltr;
+}
+
+.seat-hearts .heart-lost { color: #3a2025; }
+
+.seat-tag {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--gray);
+  min-height: 13px;
+}
+
+/* Alive seats: yellow hover highlight (design requirement) */
+.seat.alive { cursor: pointer; }
+.seat.alive:hover .seat-card {
+  border-color: var(--yellow);
+  box-shadow: 0 0 10px rgba(255, 214, 51, 0.35);
+}
+
+/* Current turn: green pulsing border */
+.seat.turn .seat-card {
+  border-color: var(--green);
+  animation: seat-turn-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes seat-turn-pulse {
+  0%, 100% { box-shadow: 0 0 6px rgba(51, 255, 102, 0.25); }
+  50%      { box-shadow: 0 0 14px rgba(51, 255, 102, 0.55); }
+}
+
+/* Selected target: yellow ring (first click) */
+.seat.target .seat-card {
+  border-color: var(--yellow);
+  box-shadow: 0 0 12px rgba(255, 214, 51, 0.6);
+}
+.seat.target .seat-tag { color: var(--yellow); }
+
+/* Dead seats: grayed out */
+.seat.dead .seat-card {
+  opacity: 0.45;
+  border-style: dashed;
+}
+.seat.dead .seat-name { color: var(--gray); text-decoration: line-through; }
+.seat.dead .seat-hearts { visibility: hidden; }
+
+/* Shot feedback */
+.seat.hit-live .seat-card {
+  border-color: var(--red);
+  box-shadow: 0 0 16px rgba(255, 68, 85, 0.7);
+  animation: seat-shake 300ms;
+}
+.seat.hit-blank .seat-card {
+  border-color: var(--gray);
+  box-shadow: 0 0 10px rgba(154, 167, 154, 0.4);
+}
+
+@keyframes seat-shake {
+  0%, 100% { transform: translateX(0); }
+  25%      { transform: translateX(-4px); }
+  75%      { transform: translateX(4px); }
+}
+
+/* ---------- Announcement board ---------- */
+.announce-title {
+  color: var(--green);
+  font-size: 15px;
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+  border-bottom: 1px dashed var(--border);
+}
+
+.announce-list {
+  list-style: none;
+  max-height: 340px;
+  overflow-y: auto;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.announce-list li {
+  padding: 4px 2px;
+  border-bottom: 1px dotted rgba(31, 77, 46, 0.5);
+  color: var(--text);
+}
+
+.announce-list li.ev-good { color: var(--green); }
+.announce-list li.ev-bad  { color: var(--red); }
+.announce-list li.ev-warn { color: var(--yellow); }
+
+/* ---------- Action hint ---------- */
+.action-hint {
+  text-align: center;
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--gray);
+  min-height: 20px;
+}
+
+.game-actions { justify-content: center; }
+
+/* ---------- Winner overlay ---------- */
+.winner-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  background: rgba(2, 6, 2, 0.82);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* explicit override: .winner-overlay would otherwise beat .hidden (same
+   specificity, later file) and the overlay would always be visible */
+.winner-overlay.hidden { display: none; }
+
+.winner-box {
+  background: var(--bg-panel);
+  border: 1px solid var(--green);
+  border-radius: 8px;
+  padding: 28px 36px;
+  text-align: center;
+  box-shadow: 0 0 30px rgba(51, 255, 102, 0.3);
+}
+
+.winner-title {
+  color: var(--gray);
+  font-size: 14px;
+  letter-spacing: 2px;
+}
+
+.winner-name {
+  color: var(--green);
+  font-size: clamp(20px, 4vw, 32px);
+  font-weight: 700;
+  margin: 12px 0 6px;
+  text-shadow: 0 0 12px rgba(51, 255, 102, 0.5);
+}
+
+/* ---------- Local setup page ---------- */
+.local-players {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+  max-width: 420px;
+}
+
+.local-player-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.local-player-row .player-index {
+  color: var(--gray);
+  font-size: 13px;
+  min-width: 22px;
+}
+
+.local-player-row input {
+  flex: 1;
+  background: var(--bg-panel-alt);
+  border: 1px solid var(--border);
+  color: var(--green);
+  font-family: var(--font-stack);
+  padding: 7px 10px;
+  border-radius: 4px;
+  font-size: 14px;
+}

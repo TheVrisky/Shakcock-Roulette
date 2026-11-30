@@ -1,0 +1,426 @@
+/* game.js — stage 3: game table UI, seats, announcements, two-click shooting */
+"use strict";
+
+const Game = (function () {
+  const $ = (sel, root) => (root || document).querySelector(sel);
+
+  /* Persian messages for engine error codes (engine messages are English). */
+  const ERROR_TEXT = {
+    NOT_YOUR_TURN: "الان نوبت این بازیکن نیست",
+    SELF_TARGET: "نمی‌توانید خودتان را هدف بگیرید",
+    TARGET_DEAD: "این بازیکن دیگر در بازی نیست",
+    NO_TARGET: "ابتدا یک هدف انتخاب کنید",
+    EMPTY_MAGAZINE: "خشاب خالی است",
+    MATCH_RUNNING: "مسابقه در جریان است",
+    MATCH_NOT_ENDED: "مسابقه قبلی هنوز تمام نشده است",
+    WRONG_PHASE: "در این وضعیت این کار ممکن نیست",
+    NO_MATCH: "هیچ مسابقه‌ای در جریان نیست",
+    BAD_PLAYER_COUNT: "تعداد بازیکنان باید بین ۲ تا ۸ باشد",
+    UNKNOWN_TARGET: "در این جایگاه بازیکنی نیست",
+    UNKNOWN_PLAYER: "این بازیکن وجود ندارد",
+    PLAYER_DEAD: "این بازیکن حذف شده است",
+  };
+
+  /* Event kind -> announcement board styling */
+  const EVENT_CLASS = {
+    MATCH_STARTED: "ev-good",
+    MATCH_RESTARTED: "ev-good",
+    MATCH_FINISHED: "ev-good",
+    SHELL_LIVE: "ev-bad",
+    PLAYER_DIED: "ev-bad",
+    TURN_CHANGED: "ev-warn",
+    TARGET_SELECTED: "ev-warn",
+  };
+
+  function bridgeReady() {
+    return typeof window.pywebview !== "undefined" && window.pywebview.api;
+  }
+
+  async function callGame(method, ...args) {
+    if (!bridgeReady()) {
+      UI.toast("اتصال به موتور بازی برقرار نیست", "error");
+      return null;
+    }
+    try {
+      return await window.pywebview.api[method](...args);
+    } catch (err) {
+      UI.toast("خطا در ارتباط با موتور بازی", "error");
+      return null;
+    }
+  }
+
+  /* ------------------------------------------------------------------
+   * Local match setup page (2..8 player name inputs)
+   * ------------------------------------------------------------------ */
+  const MIN_PLAYERS = 2;
+  const MAX_PLAYERS = 8;
+
+  function playerRows() {
+    return document.querySelectorAll("#local-players .local-player-row");
+  }
+
+  function addPlayerRow(value) {
+    const rows = playerRows();
+    if (rows.length >= MAX_PLAYERS) {
+      UI.toast("حداکثر ۸ بازیکن مجاز است", "error");
+      return;
+    }
+    const container = $("#local-players");
+    const row = document.createElement("div");
+    row.className = "local-player-row";
+    const idx = document.createElement("span");
+    idx.className = "player-index";
+    idx.textContent = String(rows.length + 1);
+    const input = document.createElement("input");
+    input.type = "text";
+    input.maxLength = 20;
+    input.placeholder = "نام بازیکن " + (rows.length + 1);
+    if (value) input.value = value;
+    row.appendChild(idx);
+    row.appendChild(input);
+    container.appendChild(row);
+    updatePlayerHint();
+  }
+
+  function removePlayerRow() {
+    const rows = playerRows();
+    if (rows.length <= MIN_PLAYERS) {
+      UI.toast("حداقل ۲ بازیکن لازم است", "error");
+      return;
+    }
+    rows[rows.length - 1].remove();
+    updatePlayerHint();
+  }
+
+  function renumberRows() {
+    playerRows().forEach((row, i) => {
+      row.querySelector(".player-index").textContent = String(i + 1);
+      row.querySelector("input").placeholder = "نام بازیکن " + (i + 1);
+    });
+  }
+
+  function updatePlayerHint() {
+    const n = playerRows().length;
+    const hint = $("#player-count-hint");
+    if (hint) hint.textContent = n + " بازیکن (حداقل ۲، حداکثر ۸)";
+    const removeBtn = $("#btn-remove-player");
+    if (removeBtn) removeBtn.disabled = n <= MIN_PLAYERS;
+    const addBtn = $("#btn-add-player");
+    if (addBtn) addBtn.disabled = n >= MAX_PLAYERS;
+    renumberRows();
+  }
+
+  function showSetupErrors(errors) {
+    const box = $("#local-setup-errors");
+    if (!box) return;
+    if (errors && errors.length) {
+      box.textContent = errors.join(" | ");
+      box.classList.remove("hidden");
+    } else {
+      box.classList.add("hidden");
+    }
+  }
+
+  function collectPlayerNames() {
+    const names = [];
+    const errors = [];
+    playerRows().forEach((row, i) => {
+      const value = row.querySelector("input").value.trim();
+      if (!value) errors.push("نام بازیکن " + (i + 1) + " خالی است");
+      else names.push(value);
+    });
+    const seen = new Set();
+    for (const name of names) {
+      if (seen.has(name)) { errors.push("نام بازیکن‌ها نباید تکراری باشد"); break; }
+      seen.add(name);
+    }
+    return { names, errors };
+  }
+
+  async function startLocalMatch() {
+    const { names, errors } = collectPlayerNames();
+    showSetupErrors(errors);
+    if (errors.length) return;
+    const res = await callGame("start_local_match", names);
+    if (!res) return;
+    if (res.ok) {
+      showSetupErrors([]);
+      UI.showPage("game");
+      render(res.state);
+    } else {
+      showSetupErrors([ERROR_TEXT[res.code] || res.error]);
+    }
+  }
+
+  function bindSetup() {
+    if (!$("#page-local-setup")) return;
+    $("#btn-add-player").addEventListener("click", () => addPlayerRow());
+    $("#btn-remove-player").addEventListener("click", removePlayerRow);
+    $("#btn-start-local").addEventListener("click", startLocalMatch);
+    // two default players; a third makes trying the table easier
+    addPlayerRow();
+    addPlayerRow();
+    addPlayerRow();
+  }
+
+  /* ------------------------------------------------------------------
+   * Game table rendering
+   * ------------------------------------------------------------------ */
+  let lastState = null;
+
+  function seatPosition(i, n) {
+    // Seats distributed on an oval, starting from the top, clockwise.
+    const angle = (-90 + i * (360 / n)) * Math.PI / 180;
+    return {
+      x: 50 + 42 * Math.cos(angle),
+      y: 50 + 36 * Math.sin(angle),
+    };
+  }
+
+  function heartsHtml(player) {
+    const max = player.max_hearts || 0;
+    const have = player.hearts || 0;
+    let html = "";
+    for (let i = 0; i < max; i++) {
+      html += i < have ? "♥" : "<span class='heart-lost'>♥</span>";
+    }
+    return html;
+  }
+
+  function renderSeats(state) {
+    const table = $("#game-table");
+    if (!table) return;
+    // drop old seats (keep .table-center)
+    table.querySelectorAll(".seat").forEach((el) => el.remove());
+    const players = state.players || [];
+    const n = players.length;
+    players.forEach((player, i) => {
+      const pos = seatPosition(i, n);
+      const seat = document.createElement("div");
+      seat.className = "seat";
+      seat.style.left = pos.x + "%";
+      seat.style.top = pos.y + "%";
+      seat.dataset.seat = player.seat;
+
+      const card = document.createElement("div");
+      card.className = "seat-card";
+
+      const name = document.createElement("div");
+      name.className = "seat-name";
+      name.textContent = player.name;
+      name.title = player.name;
+
+      const hearts = document.createElement("div");
+      hearts.className = "seat-hearts";
+      hearts.innerHTML = heartsHtml(player);
+
+      const tag = document.createElement("div");
+      tag.className = "seat-tag";
+
+      card.appendChild(name);
+      card.appendChild(hearts);
+      card.appendChild(tag);
+      seat.appendChild(card);
+
+      const dead = player.status === "DEAD";
+      if (dead) seat.classList.add("dead");
+      else seat.classList.add("alive");
+      if (player.seat === state.turn_seat && !dead) seat.classList.add("turn");
+      if (player.seat === state.target_seat) {
+        seat.classList.add("target");
+        tag.textContent = "هدف";
+      }
+
+      seat.addEventListener("click", () => onSeatClick(player));
+      table.appendChild(seat);
+    });
+  }
+
+  function renderCenter(state) {
+    const phaseLabel = $("#phase-label");
+    const turnLabel = $("#turn-label");
+    const magLabel = $("#magazine-status");
+    const targetLabel = $("#target-label");
+    if (!phaseLabel) return;
+
+    if (state.phase === "PLAYING") {
+      phaseLabel.textContent = "مسابقه در جریان است";
+      const current = playerBySeat(state, state.turn_seat);
+      turnLabel.textContent = "نوبت: " + (current ? current.name : "—");
+      const loaded = state.magazine && state.magazine.loaded;
+      magLabel.textContent = "خشاب: " + (loaded ? "بارگذاری‌شده ✔" : "—");
+      if (state.target_seat != null) {
+        const target = playerBySeat(state, state.target_seat);
+        targetLabel.textContent = "هدف: " + (target ? target.name : "—") + " — برای شلیک دوباره کلیک کنید";
+      } else {
+        targetLabel.textContent = "";
+      }
+    } else if (state.phase === "MATCH_ENDED") {
+      const winner = playerBySeat(state, state.winner_seat);
+      phaseLabel.textContent = "مسابقه تمام شد";
+      turnLabel.textContent = "برنده: " + (winner ? winner.name : "—");
+      magLabel.textContent = "";
+      targetLabel.textContent = "";
+    } else {
+      phaseLabel.textContent = "لابی";
+      turnLabel.textContent = "—";
+      magLabel.textContent = "";
+      targetLabel.textContent = "";
+    }
+  }
+
+  function renderAnnouncements(state) {
+    const list = $("#announce-list");
+    if (!list) return;
+    list.innerHTML = "";
+    const events = (state.events || []).slice().reverse(); // newest first
+    for (const ev of events) {
+      const li = document.createElement("li");
+      li.textContent = ev.text;
+      li.className = EVENT_CLASS[ev.kind] || "";
+      list.appendChild(li);
+    }
+  }
+
+  function renderHint(state) {
+    const hint = $("#action-hint");
+    if (!hint) return;
+    if (state.phase === "PLAYING") {
+      hint.textContent = "کلیک اول: انتخاب هدف — کلیک دوم روی همان بازیکن: شلیک";
+    } else if (state.phase === "MATCH_ENDED") {
+      hint.textContent = "مسابقه تمام شد. می‌توانید مسابقه بعدی را آغاز کنید.";
+    } else {
+      hint.textContent = "—";
+    }
+  }
+
+  function playerBySeat(state, seat) {
+    return (state.players || []).find((p) => p.seat === seat) || null;
+  }
+
+  function render(state) {
+    lastState = state;
+    renderSeats(state);
+    renderCenter(state);
+    renderAnnouncements(state);
+    renderHint(state);
+    const ended = state.phase === "MATCH_ENDED";
+    const overlay = $("#winner-overlay");
+    if (overlay) {
+      if (ended) {
+        const winner = playerBySeat(state, state.winner_seat);
+        $("#winner-name").textContent = winner ? winner.name : "—";
+        overlay.classList.remove("hidden");
+      } else {
+        overlay.classList.add("hidden");
+      }
+    }
+  }
+
+  /* ------------------------------------------------------------------
+   * Two-click interaction: first click selects, second click shoots
+   * ------------------------------------------------------------------ */
+  function flashSeat(seatNumber, cls, ms) {
+    const seat = document.querySelector('.seat[data-seat="' + seatNumber + '"]');
+    if (!seat) return;
+    seat.classList.add(cls);
+    setTimeout(() => seat.classList.remove(cls), ms || 700);
+  }
+
+  async function onSeatClick(player) {
+    const state = lastState;
+    if (!state || state.phase !== "PLAYING") return;
+    const shooterSeat = state.turn_seat;
+    if (player.status !== "ALIVE") return;
+
+    if (player.seat === shooterSeat) {
+      UI.toast(ERROR_TEXT.SELF_TARGET, "error");
+      return;
+    }
+
+    if (state.target_seat === player.seat) {
+      // second click on the same seat: fire
+      const res = await callGame("shoot", shooterSeat);
+      if (!res) return;
+      if (!res.ok) {
+        UI.toast(ERROR_TEXT[res.code] || res.error, "error");
+        render(res.state);
+        return;
+      }
+      const result = res.result || {};
+      const target = playerBySeat(res.state, result.target_seat);
+      if (result.shell === "LIVE") {
+        flashSeat(result.target_seat, "hit-live");
+        UI.toast(
+          result.target_died
+            ? "شلیک واقعی! " + (target ? target.name : "") + " حذف شد!"
+            : "شلیک واقعی! " + (target ? target.name : "") + " یک قلب از دست داد",
+          "error"
+        );
+      } else {
+        flashSeat(result.target_seat, "hit-blank");
+        UI.toast("فشنگ مشقی بود — بی‌اثر");
+      }
+      render(res.state);
+    } else {
+      // first click: select (or change) the target
+      const res = await callGame("select_target", shooterSeat, player.seat);
+      if (!res) return;
+      if (!res.ok) {
+        UI.toast(ERROR_TEXT[res.code] || res.error, "error");
+        render(res.state);
+        return;
+      }
+      render(res.state);
+    }
+  }
+
+  /* ------------------------------------------------------------------
+   * Game page actions
+   * ------------------------------------------------------------------ */
+  async function refresh() {
+    const res = await callGame("get_game_state");
+    if (res && res.ok) render(res.state);
+  }
+
+  async function nextMatch() {
+    const res = await callGame("prepare_next_match");
+    if (!res) return;
+    if (res.ok) render(res.state);
+    else UI.toast(ERROR_TEXT[res.code] || res.error, "error");
+  }
+
+  async function leaveGame() {
+    await callGame("reset_game");
+    const overlay = $("#winner-overlay");
+    if (overlay) overlay.classList.add("hidden");
+    UI.showPage("main-menu");
+    render({
+      phase: "LOBBY", players: [], turn_seat: null, target_seat: null,
+      starter_seat: null, winner_seat: null, magazine: null, events: [],
+    });
+  }
+
+  function bindGamePage() {
+    if (!$("#page-game")) return;
+    $("#btn-leave-game").addEventListener("click", leaveGame);
+    $("#btn-next-match").addEventListener("click", nextMatch);
+    $("#btn-winner-menu").addEventListener("click", leaveGame);
+  }
+
+  /* ------------------------------------------------------------------
+   * Bootstrap
+   * ------------------------------------------------------------------ */
+  function init() {
+    bindSetup();
+    bindGamePage();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+
+  return { render, refresh, startLocalMatch };
+})();

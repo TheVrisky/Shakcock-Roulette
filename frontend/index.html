@@ -6,6 +6,7 @@
   <title>Shakcock Roulette</title>
   <link rel="stylesheet" href="css/main.css">
   <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/game.css">
 </head>
 <body>
   <div class="scanlines" aria-hidden="true"></div>
@@ -26,6 +27,7 @@
     <!-- ============ MAIN MENU ============ -->
     <section id="page-main-menu" class="page active" data-page="main-menu">
       <nav class="menu-grid">
+        <button class="menu-btn" data-nav="local-setup">بازی محلی (آزمایشی)</button>
         <button class="menu-btn" data-nav="create-server">ساخت سرور</button>
         <button class="menu-btn" data-nav="join-server">پیوستن به سرور</button>
         <button class="menu-btn" data-nav="settings">تنظیمات</button>
@@ -125,6 +127,63 @@
       </div>
     </section>
 
+    <!-- ============ LOCAL MATCH SETUP (stage 3) ============ -->
+    <section id="page-local-setup" class="page" data-page="local-setup">
+      <div class="panel">
+        <h2 class="panel-title">بازی محلی — نام بازیکنان</h2>
+        <p class="placeholder-note">
+          این حالت برای آزمایش رابط کاربری است: همه بازیکنان روی یک دستگاه نوبت می‌گیرند.
+          در مرحله شبکه، همین صفحه به لابی LAN متصل می‌شود.
+        </p>
+        <div id="local-players" class="local-players"></div>
+        <div class="form-actions">
+          <button type="button" class="btn" id="btn-add-player">افزودن بازیکن</button>
+          <button type="button" class="btn" id="btn-remove-player">حذف آخرین بازیکن</button>
+          <span class="hint" id="player-count-hint">۲ بازیکن (حداقل ۲، حداکثر ۸)</span>
+        </div>
+        <div id="local-setup-errors" class="error-box hidden"></div>
+        <div class="form-actions">
+          <button type="button" class="btn btn-primary" id="btn-start-local">شروع مسابقه</button>
+          <button type="button" class="btn" data-nav="main-menu">بازگشت به منو</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ GAME (stage 3) ============ -->
+    <section id="page-game" class="page page-game" data-page="game">
+      <div class="game-layout">
+        <div class="game-table-wrap">
+          <div class="game-table" id="game-table">
+            <div class="table-center">
+              <div class="table-center-title" id="phase-label">—</div>
+              <div class="turn-label" id="turn-label">—</div>
+              <div class="magazine-status" id="magazine-status">—</div>
+              <div class="target-label" id="target-label"></div>
+            </div>
+            <!-- seats are injected by game.js -->
+          </div>
+          <div id="action-hint" class="action-hint">—</div>
+        </div>
+        <aside class="announce-panel panel">
+          <h2 class="announce-title">تابلو اعلانات</h2>
+          <ul id="announce-list" class="announce-list"></ul>
+        </aside>
+      </div>
+      <div class="form-actions game-actions">
+        <button type="button" class="btn btn-danger" id="btn-leave-game">خروج از بازی</button>
+      </div>
+      <div id="winner-overlay" class="winner-overlay hidden">
+        <div class="winner-box">
+          <div class="winner-title">پایان مسابقه</div>
+          <div class="winner-name" id="winner-name">—</div>
+          <div class="form-actions">
+            <button type="button" class="btn btn-primary" id="btn-next-match">مسابقه بعدی</button>
+            <button type="button" class="btn" id="btn-winner-menu">بازگشت به منو</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- ============ PLACEHOLDER PAGES (completed in later stages) ============ -->
     <section id="page-create-server" class="page" data-page="create-server">
       <div class="panel">
@@ -152,5 +211,6 @@
 
   <script src="js/ui.js"></script>
   <script src="js/app.js"></script>
+  <script src="js/game.js"></script>
 </body>
 </html>
