@@ -1,17 +1,28 @@
 /* Shakcock Roulette — main layout & retro terminal theme */
 
 :root {
-  --bg-deep: #050805;
-  --bg-panel: #0a120a;
-  --bg-panel-alt: #0e1a0e;
+  /* neutral blacks — the base is charcoal, not green */
+  --bg-deep: #060608;
+  --bg-panel: #101114;
+  --bg-panel-alt: #16181c;
+  /* accents */
   --green: #33ff66;
   --green-dim: #1f8c3f;
   --green-dark: #123322;
   --yellow: #ffd633;
+  --amber: #ffb347;
+  --amber-dim: #8a5f2a;
+  --cyan: #38e1ff;
+  --blue: #5aa2ff;
+  --violet: #b48cff;
+  --teal: #4de8c2;
+  --pink: #ff8cd9;
+  --silver: #d7dde3;
+  --white: #f2f5f2;
   --red: #ff4455;
-  --gray: #9aa79a;
-  --text: #c8e6c9;
-  --border: #1f4d2e;
+  --gray: #9aa0a6;
+  --text: #e4e9e4;
+  --border: #33383f;
   --font-stack: "Vazirmatn", "Vazir", "IRANSans", Tahoma, "Segoe UI", monospace;
   --font-ascii: "Courier New", monospace;
 }
@@ -28,7 +39,7 @@ html, body {
 
 body {
   font-family: var(--font-stack);
-  background: radial-gradient(ellipse at center, #07130a 0%, var(--bg-deep) 75%);
+  background: radial-gradient(ellipse at center, #101216 0%, var(--bg-deep) 75%);
   color: var(--text);
   overflow-x: hidden;
   min-height: 100vh;
@@ -64,10 +75,10 @@ body {
 }
 
 .app-title {
-  color: var(--green);
+  color: var(--white);
   font-size: 26px;
   letter-spacing: 2px;
-  text-shadow: 0 0 8px rgba(51, 255, 102, 0.4);
+  text-shadow: 0 0 8px rgba(51, 255, 102, 0.4), 0 0 2px rgba(255, 255, 255, 0.6);
   margin-top: 4px;
   font-weight: 700;
 }
@@ -113,13 +124,21 @@ body {
   to   { opacity: 1; transform: translateY(0); }
 }
 
-/* ---------- Main menu ---------- */
+/* ---------- Main menu: centered in the viewport ---------- */
+.page-main-menu.active {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 56vh;
+}
+
 .menu-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(220px, 320px));
   gap: 14px;
   justify-content: center;
-  margin-top: 26px;
+  align-content: center;
+  margin: 0 auto;
 }
 
 .menu-footer {
@@ -147,7 +166,7 @@ body {
   width: 110px;
   background: var(--bg-panel-alt);
   border: 1px solid var(--border);
-  color: var(--green);
+  color: var(--white);
   font-family: var(--font-stack);
   padding: 6px 8px;
   border-radius: 4px;

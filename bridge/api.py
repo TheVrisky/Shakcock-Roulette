@@ -111,6 +111,21 @@ class ShakcockApi:
             self._test_room = room
         return result
 
+    def test_room_step(self):
+        """Perform exactly ONE bot action in the active test room.
+
+        The UI calls this repeatedly (with a visible pause between calls)
+        so every bot turn is shown slowly instead of resolving instantly.
+        """
+        if self._test_room is None:
+            return {"ok": False, "code": "NO_TEST_ROOM",
+                    "error": "no active test room", "acted": False}
+        try:
+            return self._test_room.bot_step()
+        except Exception as exc:  # pragma: no cover - defensive
+            return {"ok": False, "code": "INTERNAL", "acted": False,
+                    "error": str(exc)}
+
     # ------------------------------------------------------------------
     # Host: LAN server (stage 4)
     # ------------------------------------------------------------------

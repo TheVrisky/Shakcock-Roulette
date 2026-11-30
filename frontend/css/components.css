@@ -2,29 +2,50 @@
 
 /* ---------- Buttons ---------- */
 .menu-btn {
+  --accent: var(--green);
   background: var(--bg-panel);
   border: 1px solid var(--border);
-  color: var(--green);
+  color: var(--accent);
   font-family: var(--font-stack);
   font-size: 16px;
   padding: 14px 10px;
   cursor: pointer;
   border-radius: 4px;
-  transition: background 100ms, border-color 100ms, box-shadow 100ms;
+  transition: background 140ms, border-color 140ms, box-shadow 140ms,
+              transform 140ms, color 140ms;
   text-align: center;
 }
 
+/* per-item accent: the palette is not only matrix green anymore */
+.menu-btn.accent-amber  { --accent: var(--amber); }
+.menu-btn.accent-cyan   { --accent: var(--cyan); }
+.menu-btn.accent-blue   { --accent: var(--blue); }
+.menu-btn.accent-violet { --accent: var(--violet); }
+.menu-btn.accent-gold   { --accent: var(--yellow); }
+.menu-btn.accent-red    { --accent: var(--red); }
+.menu-btn.accent-silver { --accent: var(--silver); }
+.menu-btn.accent-teal   { --accent: var(--teal); }
+.menu-btn.accent-pink   { --accent: var(--pink); }
+
 .menu-btn:hover {
-  background: var(--green-dark);
-  border-color: var(--green);
-  box-shadow: 0 0 10px rgba(51, 255, 102, 0.25);
+  background: var(--bg-panel-alt);
+  border-color: var(--accent);
+  color: var(--white);
+  transform: translateY(-2px) scale(1.02);
+  /* fallback glow for older WebViews, then the accent-tinted glow */
+  box-shadow: 0 0 12px rgba(255, 255, 255, 0.14),
+              0 4px 12px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 45%, transparent),
+              0 4px 12px rgba(0, 0, 0, 0.5);
 }
 
 .menu-btn:active {
-  background: var(--bg-panel-alt);
+  transform: translateY(0) scale(0.99);
+  background: var(--bg-deep);
 }
 
 .menu-btn-danger {
+  --accent: var(--red);
   color: var(--red);
   border-color: #5a1f26;
 }
@@ -32,7 +53,9 @@
 .menu-btn-danger:hover {
   background: #2a0e12;
   border-color: var(--red);
-  box-shadow: 0 0 10px rgba(255, 68, 85, 0.25);
+  color: var(--red);
+  box-shadow: 0 0 14px rgba(255, 68, 85, 0.35),
+              0 4px 12px rgba(0, 0, 0, 0.5);
 }
 
 .btn {
@@ -44,12 +67,13 @@
   padding: 8px 20px;
   cursor: pointer;
   border-radius: 4px;
-  transition: background 100ms, border-color 100ms;
+  transition: background 140ms, border-color 140ms, transform 140ms;
 }
 
 .btn:hover {
-  background: var(--green-dark);
-  border-color: var(--green);
+  background: var(--bg-panel-alt);
+  border-color: var(--silver);
+  transform: translateY(-1px);
 }
 
 .btn-primary {
@@ -82,7 +106,7 @@
 }
 
 .panel-title {
-  color: var(--green);
+  color: var(--silver);
   font-size: 18px;
   margin-bottom: 14px;
   padding-bottom: 8px;
@@ -104,8 +128,8 @@
 
 .toast {
   background: var(--bg-panel-alt);
-  border: 1px solid var(--green-dim);
-  color: var(--text);
+  border: 1px solid var(--amber);
+  color: var(--white);
   padding: 8px 18px;
   border-radius: 4px;
   font-size: 13px;
@@ -119,9 +143,8 @@
 
 /* ---------- Turn timer (stage 5) ---------- */
 .turn-timer {
-  margin-top: 6px;
   font-size: clamp(12px, 2vw, 15px);
-  color: var(--gray);
+  color: var(--silver);
   font-weight: 700;
   letter-spacing: 1px;
 }
