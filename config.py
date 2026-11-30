@@ -17,6 +17,7 @@ FRONTEND_ENTRY = os.path.join(FRONTEND_DIR, "index.html")
 
 SETTINGS_FILE = os.path.join(DATA_DIR, "settings.json")
 HISTORY_FILE = os.path.join(DATA_DIR, "match_history.json")
+BLACKLIST_FILE = os.path.join(DATA_DIR, "blacklist.json")
 
 # Window defaults
 WINDOW_WIDTH = 1100

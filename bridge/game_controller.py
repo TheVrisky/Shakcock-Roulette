@@ -16,6 +16,7 @@ import config
 from core.event_manager import EventManager
 from core.game_state import GamePhase
 from core.match_manager import MatchError, MatchManager
+from storage import history as history_store
 from storage import settings as settings_store
 
 
@@ -29,6 +30,8 @@ class GameController:
         self.rng = rng
         self.events = events if events is not None else EventManager()
         self.match = None  # MatchManager once a match starts
+        self.mode = "local"  # "local" | "test" | "network" (set by the owner)
+        self._recorded = False  # stage 5: one history entry per finished match
 
     # ------------------------------------------------------------------
     # Internal helpers
@@ -66,6 +69,26 @@ class GameController:
             raise MatchError("NO_MATCH", "no match is running")
         return self.match
 
+    def _maybe_record_match(self):
+        """Stage 5: write exactly one history entry per finished match.
+
+        Local, test-room and network matches all run through this
+        controller, so every finished match is recorded the same way.
+        History problems must never break gameplay.
+        """
+        if self._recorded or self.match is None:
+            return
+        state = self.match.state
+        if state.phase is not GamePhase.MATCH_ENDED or not state.winner_seat:
+            return
+        self._recorded = True  # first FINISHED observation wins
+        try:
+            names = [state.players[s].name for s in state.seat_order()]
+            winner = state.players[state.winner_seat].name
+            history_store.record(names, winner=winner, mode=self.mode)
+        except Exception:  # pragma: no cover - defensive
+            pass
+
     # ------------------------------------------------------------------
     # Lifecycle (mirrors the future client-side API)
     # ------------------------------------------------------------------
@@ -76,6 +99,7 @@ class GameController:
                 settings = settings_store.load_settings()
             self.match = MatchManager(settings=settings, rng=self.rng, events=self.events)
             self.match.start_match(names)
+            self._recorded = False  # new match, allow a fresh record
             return self._ok()
         except (MatchError, ValueError) as exc:
             self.match = None
@@ -87,6 +111,7 @@ class GameController:
     def prepare_next_match(self):
         try:
             self._match().prepare_next_match()
+            self._recorded = False  # new round, allow a fresh record
             return self._ok()
         except (MatchError, ValueError) as exc:
             return self._fail(exc)
@@ -102,6 +127,7 @@ class GameController:
     # In-match actions
     # ------------------------------------------------------------------
     def get_game_state(self):
+        self._maybe_record_match()
         return self._ok()
 
     def select_target(self, shooter_seat, target_seat):
@@ -116,7 +142,9 @@ class GameController:
     def shoot(self, shooter_seat):
         try:
             result = self._match().shoot(shooter_seat)
-            return self._ok(result)
+            payload = self._ok(result)
+            self._maybe_record_match()
+            return payload
         except (MatchError, ValueError) as exc:
             return self._fail(exc)
         except Exception as exc:  # pragma: no cover - defensive
@@ -125,7 +153,9 @@ class GameController:
     def force_end_turn(self):
         try:
             next_seat = self._match().force_end_turn()
-            return self._ok({"next_turn_seat": next_seat})
+            payload = self._ok({"next_turn_seat": next_seat})
+            self._maybe_record_match()
+            return payload
         except (MatchError, ValueError) as exc:
             return self._fail(exc)
         except Exception as exc:  # pragma: no cover - defensive

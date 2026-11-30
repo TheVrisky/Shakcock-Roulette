@@ -15,9 +15,12 @@ import sys
 
 import config
 from bridge.game_controller import GameController
+from bridge.test_room import TestRoom, TestRoomError
 from network.client import ClientError, GameClient
 from network.discovery import DiscoveryAnnouncer, DiscoveryListener
 from network.server import GameServer
+from storage import blacklist as blacklist_store
+from storage import history as history_store
 from storage import settings as settings_store
 
 
@@ -32,6 +35,7 @@ class ShakcockApi:
         self._announcer = None
         self._listener = None
         self._client = None
+        self._test_room = None  # active test room (bots), stage 5
 
     # ------------------------------------------------------------------
     # App info
@@ -75,7 +79,31 @@ class ShakcockApi:
         if self._role != "local":
             return {"ok": False, "code": "WRONG_ROLE",
                     "error": "a network session is active"}
+        self._test_room = None  # leaving the test room if one was active
         return self.game.start_local_match(names)
+
+    # ------------------------------------------------------------------
+    # Test room (stage 5): 1 human + bots on the remaining seats
+    # ------------------------------------------------------------------
+    def start_test_room(self, player_name, bot_count):
+        """Start a test match: the human plus bots that play automatically.
+
+        Uses the very same engine, rules, announcements and UI contract as
+        normal matches; only the other seats are played by bots.
+        """
+        if self._role != "local":
+            return {"ok": False, "code": "WRONG_ROLE",
+                    "error": "a network session is active"}
+        try:
+            room = TestRoom()
+            result = room.start(player_name, bot_count)
+        except TestRoomError as exc:
+            return {"ok": False, "code": exc.code, "error": exc.message}
+        except Exception as exc:  # pragma: no cover - defensive
+            return {"ok": False, "code": "INTERNAL", "error": str(exc)}
+        if result.get("ok"):
+            self._test_room = room
+        return result
 
     # ------------------------------------------------------------------
     # Host: LAN server (stage 4)
@@ -173,6 +201,43 @@ class ShakcockApi:
         return {"ok": True}
 
     # ------------------------------------------------------------------
+    # Match history (stage 5)
+    # ------------------------------------------------------------------
+    def get_match_history(self, limit=50):
+        try:
+            records = history_store.load_history(limit=limit)
+        except Exception as exc:  # pragma: no cover - defensive
+            return {"ok": False, "error": str(exc), "records": []}
+        return {"ok": True, "records": records}
+
+    def clear_match_history(self):
+        try:
+            history_store.clear()
+        except Exception as exc:  # pragma: no cover - defensive
+            return {"ok": False, "error": str(exc)}
+        return {"ok": True}
+
+    # ------------------------------------------------------------------
+    # Blacklist (stage 5)
+    # ------------------------------------------------------------------
+    def get_blacklist(self):
+        try:
+            return {"ok": True, "blacklist": blacklist_store.load_blacklist()}
+        except Exception as exc:  # pragma: no cover - defensive
+            return {"ok": False, "error": str(exc), "blacklist": []}
+
+    def blacklist_add(self, name):
+        entries, error = blacklist_store.add(name)
+        return {"ok": error is None, "error": error, "blacklist": entries}
+
+    def blacklist_remove(self, name):
+        try:
+            entries = blacklist_store.remove(name)
+        except Exception as exc:  # pragma: no cover - defensive
+            return {"ok": False, "error": str(exc), "blacklist": []}
+        return {"ok": True, "blacklist": entries}
+
+    # ------------------------------------------------------------------
     # Lobby + status (works for every role)
     # ------------------------------------------------------------------
     def get_lobby(self):
@@ -208,6 +273,8 @@ class ShakcockApi:
         if self._role == "client" and self._client is not None:
             state = self._client.latest_state or _lobby_like_state()
             return {"ok": True, "state": state}
+        if self._test_room is not None:
+            return self._test_room.get_game_state()
         return self.game.get_game_state()
 
     def select_target(self, shooter_seat, target_seat):
@@ -219,6 +286,8 @@ class ShakcockApi:
                 return {"ok": False, "code": "NOT_YOUR_TURN",
                         "error": "the host acts from seat 1"}
             return self._server.host_select_target(target_seat)
+        if self._test_room is not None:
+            return self._test_room.select_target(target_seat)
         return self.game.select_target(shooter_seat, target_seat)
 
     def shoot(self, shooter_seat):
@@ -229,6 +298,8 @@ class ShakcockApi:
                 return {"ok": False, "code": "NOT_YOUR_TURN",
                         "error": "the host acts from seat 1"}
             return self._server.host_shoot()
+        if self._test_room is not None:
+            return self._test_room.shoot()
         return self.game.shoot(shooter_seat)
 
     def force_end_turn(self):
@@ -237,6 +308,8 @@ class ShakcockApi:
         if self._role == "client":
             return {"ok": False, "code": "NOT_ALLOWED",
                     "error": "only the host can end turns"}
+        if self._test_room is not None:
+            return self._test_room.force_end_turn()
         return self.game.force_end_turn()
 
     def prepare_next_match(self):
@@ -245,6 +318,8 @@ class ShakcockApi:
         if self._role == "client":
             return {"ok": False, "code": "NOT_ALLOWED",
                     "error": "only the host starts the next match"}
+        if self._test_room is not None:
+            return self._test_room.prepare_next_match()
         return self.game.prepare_next_match()
 
     def reset_game(self):
@@ -252,6 +327,10 @@ class ShakcockApi:
         if self._role in ("host", "client"):
             self._teardown_network()
             return {"ok": True, "state": _lobby_like_state()}
+        if self._test_room is not None:
+            result = self._test_room.reset()
+            self._test_room = None
+            return result
         return self.game.reset_game()
 
     # ------------------------------------------------------------------

@@ -45,5 +45,6 @@ class GameState:
             "starter_seat": self.starter_seat,
             "winner_seat": self.winner_seat,
             "magazine": self.magazine.to_public_dict() if self.magazine else None,
+            "turn_seconds": self.settings.get("turn_time"),
             "events": [vars(e) for e in recent_events],
         }
