@@ -4,6 +4,10 @@ The frontend calls these methods via `window.pywebview.api.<method>()`.
 Every method returns a JSON-serializable dict so the JS side can handle
 results uniformly. Game logic never lives here: this layer only exposes
 local app services (settings, app info, window control) to the UI.
+
+Stage 4: the bridge now has a role — "local" (hotseat GameController),
+"host" (LAN server) or "client" (LAN client). Game actions are routed to
+the active role; all roles speak the same {"ok", "state"/"code"} contract.
 """
 
 import platform
@@ -11,6 +15,9 @@ import sys
 
 import config
 from bridge.game_controller import GameController
+from network.client import ClientError, GameClient
+from network.discovery import DiscoveryAnnouncer, DiscoveryListener
+from network.server import GameServer
 from storage import settings as settings_store
 
 
@@ -20,6 +27,11 @@ class ShakcockApi:
     def __init__(self):
         self.window = None  # assigned by main.py after window creation
         self.game = GameController()  # local match session (stage 3)
+        self._role = "local"          # "local" | "host" | "client"
+        self._server = None
+        self._announcer = None
+        self._listener = None
+        self._client = None
 
     # ------------------------------------------------------------------
     # App info
@@ -50,31 +62,220 @@ class ShakcockApi:
     # Window control
     # ------------------------------------------------------------------
     def quit_app(self):
+        self._teardown_network()
         if self.window is not None:
             self.window.destroy()
         return {"ok": True}
 
     # ------------------------------------------------------------------
-    # Game (stage 3: local session; stage 4 swaps this for network calls)
+    # Local game (stage 3, hotseat)
     # ------------------------------------------------------------------
     def start_local_match(self, names):
         """Start a local match with the given player names (2..8)."""
+        if self._role != "local":
+            return {"ok": False, "code": "WRONG_ROLE",
+                    "error": "a network session is active"}
         return self.game.start_local_match(names)
 
+    # ------------------------------------------------------------------
+    # Host: LAN server (stage 4)
+    # ------------------------------------------------------------------
+    def host_create_server(self, host_name, server_name=None, port=None):
+        """Start a LAN server + UDP announcer. The host is seat 1.
+
+        port=None uses the default port; port=0 lets the OS pick a free one.
+        """
+        self._teardown_network()
+        host_name = str(host_name or "").strip() or "میزبان"
+        clean, _errors = settings_store.load_settings(), None
+        server = GameServer(
+            host_name=host_name,
+            server_name=(server_name or "").strip() or f"اتاق {host_name}",
+            settings=clean,
+            port=port,
+        )
+        try:
+            server.start()
+        except OSError as exc:
+            return {"ok": False, "code": "SERVER_START_FAILED",
+                    "error": str(exc)}
+        self._server = server
+        self._role = "host"
+        self._announcer = DiscoveryAnnouncer(server.server_name, server.port)
+        self._announcer.start()
+        return {"ok": True, "server": server.info,
+                "lobby": server.lobby_state()}
+
+    def host_start_match(self):
+        if self._server is None:
+            return {"ok": False, "code": "NO_SERVER", "error": "no server"}
+        return self._server.start_match()
+
+    def host_force_end_turn(self):
+        if self._server is None:
+            return {"ok": False, "code": "NO_SERVER", "error": "no server"}
+        return self._server.host_action("force_end_turn")
+
+    def host_prepare_next_match(self):
+        if self._server is None:
+            return {"ok": False, "code": "NO_SERVER", "error": "no server"}
+        return self._server.host_action("prepare_next_match")
+
+    def host_stop_server(self):
+        self._teardown_network()
+        return {"ok": True}
+
+    # ------------------------------------------------------------------
+    # Discovery + joining (stage 4)
+    # ------------------------------------------------------------------
+    def discovery_start(self):
+        """Begin listening for LAN server announcements."""
+        if self._listener is not None:
+            return {"ok": True, "servers": self._listener.discovered()}
+        self._listener = DiscoveryListener()
+        try:
+            self._listener.start()
+        except OSError as exc:
+            self._listener = None
+            return {"ok": False, "code": "DISCOVERY_FAILED", "error": str(exc)}
+        return {"ok": True, "servers": []}
+
+    def discovery_stop(self):
+        if self._listener is not None:
+            self._listener.stop()
+            self._listener = None
+        return {"ok": True}
+
+    def get_discovered_servers(self):
+        if self._listener is None:
+            return {"ok": True, "servers": [], "listening": False}
+        return {"ok": True, "servers": self._listener.discovered(),
+                "listening": True}
+
+    def join_server(self, address, port, player_name):
+        """Connect to a LAN server as a client player."""
+        self._teardown_network()
+        client = GameClient(name=str(player_name or "").strip())
+        try:
+            welcome = client.connect(str(address).strip(), int(port))
+        except (ClientError, ValueError) as exc:
+            client.close()
+            code = getattr(exc, "code", "CONNECT_FAILED")
+            message = getattr(exc, "message", str(exc))
+            return {"ok": False, "code": code, "error": message}
+        self._client = client
+        self._role = "client"
+        return {"ok": True, "welcome": welcome}
+
+    def leave_server(self):
+        """Disconnect from / shut down the current network session."""
+        self._teardown_network()
+        return {"ok": True}
+
+    # ------------------------------------------------------------------
+    # Lobby + status (works for every role)
+    # ------------------------------------------------------------------
+    def get_lobby(self):
+        if self._role == "host" and self._server is not None:
+            return {
+                "ok": True,
+                "role": "host",
+                "server": self._server.info,
+                "lobby": self._server.lobby_state(),
+                "state": self._server.current_state(),
+            }
+        if self._role == "client" and self._client is not None:
+            return {
+                "ok": True,
+                "role": "client",
+                "seat": self._client.seat,
+                "server": self._client.server_info,
+                "lobby": self._client.lobby,
+                "state": self._client.latest_state,
+            }
+        return {"ok": True, "role": "local",
+                "server": None, "lobby": {"players": []}, "state": None}
+
+    # ------------------------------------------------------------------
+    # Game actions — routed to the active role
+    # ------------------------------------------------------------------
     def get_game_state(self):
+        if self._role == "host" and self._server is not None:
+            state = self._server.current_state()
+            if state is None:
+                return {"ok": True, "state": _lobby_like_state()}
+            return {"ok": True, "state": state}
+        if self._role == "client" and self._client is not None:
+            state = self._client.latest_state or _lobby_like_state()
+            return {"ok": True, "state": state}
         return self.game.get_game_state()
 
     def select_target(self, shooter_seat, target_seat):
+        if self._role == "client":
+            return self._client.select_target(target_seat)
+        if self._role == "host":
+            # the host plays from seat 1; validate the request seat first
+            if int(shooter_seat) != 1:
+                return {"ok": False, "code": "NOT_YOUR_TURN",
+                        "error": "the host acts from seat 1"}
+            return self._server.host_select_target(target_seat)
         return self.game.select_target(shooter_seat, target_seat)
 
     def shoot(self, shooter_seat):
+        if self._role == "client":
+            return self._client.shoot()
+        if self._role == "host":
+            if int(shooter_seat) != 1:
+                return {"ok": False, "code": "NOT_YOUR_TURN",
+                        "error": "the host acts from seat 1"}
+            return self._server.host_shoot()
         return self.game.shoot(shooter_seat)
 
     def force_end_turn(self):
+        if self._role == "host":
+            return self._server.host_action("force_end_turn")
+        if self._role == "client":
+            return {"ok": False, "code": "NOT_ALLOWED",
+                    "error": "only the host can end turns"}
         return self.game.force_end_turn()
 
     def prepare_next_match(self):
+        if self._role == "host":
+            return self._server.host_action("prepare_next_match")
+        if self._role == "client":
+            return {"ok": False, "code": "NOT_ALLOWED",
+                    "error": "only the host starts the next match"}
         return self.game.prepare_next_match()
 
     def reset_game(self):
+        """Leave the current game page. Network sessions end entirely."""
+        if self._role in ("host", "client"):
+            self._teardown_network()
+            return {"ok": True, "state": _lobby_like_state()}
         return self.game.reset_game()
+
+    # ------------------------------------------------------------------
+    def _teardown_network(self):
+        """Stop every network component and return to local mode."""
+        if self._client is not None:
+            self._client.leave()
+            self._client = None
+        if self._announcer is not None:
+            self._announcer.stop()
+            self._announcer = None
+        if self._server is not None:
+            self._server.stop()
+            self._server = None
+        if self._listener is not None:
+            self._listener.stop()
+            self._listener = None
+        self._role = "local"
+
+
+def _lobby_like_state():
+    """Lobby-phase placeholder shaped like a public game state."""
+    return {
+        "phase": "LOBBY", "players": [], "turn_seat": None,
+        "target_seat": None, "starter_seat": None, "winner_seat": None,
+        "magazine": None, "events": [],
+    }
