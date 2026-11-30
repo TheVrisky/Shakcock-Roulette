@@ -10,6 +10,7 @@ import platform
 import sys
 
 import config
+from bridge.game_controller import GameController
 from storage import settings as settings_store
 
 
@@ -18,6 +19,7 @@ class ShakcockApi:
 
     def __init__(self):
         self.window = None  # assigned by main.py after window creation
+        self.game = GameController()  # local match session (stage 3)
 
     # ------------------------------------------------------------------
     # App info
@@ -51,3 +53,28 @@ class ShakcockApi:
         if self.window is not None:
             self.window.destroy()
         return {"ok": True}
+
+    # ------------------------------------------------------------------
+    # Game (stage 3: local session; stage 4 swaps this for network calls)
+    # ------------------------------------------------------------------
+    def start_local_match(self, names):
+        """Start a local match with the given player names (2..8)."""
+        return self.game.start_local_match(names)
+
+    def get_game_state(self):
+        return self.game.get_game_state()
+
+    def select_target(self, shooter_seat, target_seat):
+        return self.game.select_target(shooter_seat, target_seat)
+
+    def shoot(self, shooter_seat):
+        return self.game.shoot(shooter_seat)
+
+    def force_end_turn(self):
+        return self.game.force_end_turn()
+
+    def prepare_next_match(self):
+        return self.game.prepare_next_match()
+
+    def reset_game(self):
+        return self.game.reset_game()

@@ -30,6 +30,7 @@ def main():
     )
     api.window = window
 
+    # Fullscreen toggle is exposed to the frontend through the bridge.
     webview.start()
 
 
