@@ -1,7 +1,7 @@
 # Shakcock Roulette
 
 ![Python](https://img.shields.io/badge/Python-3.9%2B-blue)
-![Tests](https://img.shields.io/badge/tests-114%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-136%20passing-brightgreen)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-lightgrey)
 ![Offline](https://img.shields.io/badge/network-LAN%20only-orange)
 
@@ -16,6 +16,11 @@
 - **Discovery خودکار**: میزبان هر ثانیه خودش را روی UDP اعلام می‌کند و کلاینت‌ها اتاق‌های فعال را می‌بینند
 - **سرور مقتدر (Authoritative)**: ترکیب خشاب هرگز از دستگاه میزبان خارج نمی‌شود
 - **تحمل قطعی**: اگر بازیکنی وسط بازی قطع شود، نوبتش خودکار رد می‌شود
+- **اتاق تست**: ۱ بازیکن + ۱ تا ۷ ربات با همان موتور، قوانین و UI بازی واقعی — برای توسعه و آزمایش
+- **تایمر نوبت**: شمارش معکوس روی میز؛ پایان زمان، نوبت را رد می‌کند
+- **تاریخچه مسابقات**: برنده، بازیکنان و حالت هر مسابقه — ذخیره‌سازی محلی
+- **بلک‌لیست**: نام‌های مسدودشده اجازهٔ پیوستن به سرور شما را ندارند
+- **افکت‌های صوتی**: شلیک، مشقی، حذف و برنده — سنتز WebAudio بدون هیچ فایل صوتی
 
 ## 🚀 شروع سریع
 
@@ -30,13 +35,14 @@ python main.py
 | نکته | توضیح |
 |------|-------|
 | بازی محلی | منوی «بازی محلی» — همه بازیکنان پشت یک دستگاه (hotseat) |
+| اتاق تست | منوی «اتاق تست» — شما جایگاه ۱، بقیه ربات؛ ربات‌ها خودکار هدف می‌گیرند و شلیک می‌کنند |
 | میزبان شدن | منوی «ساخت سرور» — پورت پیش‌فرض `55440`، میزبان = جایگاه ۱ |
 | پیوستن | منوی «پیوستن به سرور» — جست‌وجوی خودکار (UDP `55441`) یا IP دستی |
 
 ## 🧪 اجرای تست‌ها
 
 ```bash
-python -m pytest tests/ -v        # ۱۱۴ تست: موتور، Bridge، شبکه، قرارداد UI
+python -m pytest tests/ -v        # ۱۳۶ تست: موتور، Bridge، شبکه، اتاق تست، قرارداد UI
 ```
 
 ## 🗺 وضعیت توسعه
@@ -47,7 +53,7 @@ python -m pytest tests/ -v        # ۱۱۴ تست: موتور، Bridge، شبک�
 | ۲ | موتور بازی: بازیکن، خشاب، نوبت، مسابقه | ✔ انجام شد |
 | ۳ | رابط کاربری بازی: میز، جایگاه‌ها، تابلوی اعلانات | ✔ انجام شد |
 | ۴ | شبکه LAN: سرور، کلاینت، Discovery، لابی | ✔ انجام شد |
-| ۵ | امکانات تکمیلی: تایمر، تاریخچه، بلک‌لیست، صدا | در انتظار |
+| ۵ | امکانات تکمیلی: تایمر، تاریخچه، بلک‌لیست، صدا، اتاق تست | ✔ انجام شد |
 | ۶ | تست نهایی و بسته‌بندی (EXE / Linux) | در انتظار |
 
 ## 🏗 معماری
@@ -82,13 +88,14 @@ shakcock-roulette/
 ├── config.py          # تنظیمات پیش‌فرض و اعتبارسنجی
 ├── bridge/
 │   ├── api.py         # پل JavaScript ↔ Python + مسیریابی نقش‌ها
-│   └── game_controller.py  # کنترلر بازی محلی (مرحله ۳)
+│   ├── game_controller.py  # کنترلر بازی محلی (مرحله ۳)
+│   └── test_room.py   # اتاق تست: ۱ بازیکن + ربات‌ها (مرحله ۵)
 ├── core/              # موتور بازی: player, ammunition, turn_manager,
 │                      #   match_manager, game_state, event_manager
 ├── network/           # مرحله ۴: protocol, lobby, discovery,
 │                      #   server (authoritative), client
-├── storage/           # ذخیره‌سازی محلی (تنظیمات، تاریخچه، بلک‌لیست)
-├── frontend/          # index.html + css/ + js/ (خالص، بدون build)
+├── storage/           # ذخیره‌سازی محلی: settings, history, blacklist
+├── frontend/          # index.html + css/ + js/ (خالص، بدون build؛ sfx.js = صدای WebAudio)
 └── tests/             # تست‌های pytest (موتور، bridge، شبکه، UI)
 ```
 
