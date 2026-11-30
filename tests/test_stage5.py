@@ -41,21 +41,28 @@ def blacklist_path(tmp_path, monkeypatch):
     return path
 
 
-def human_play_until_turn(room, max_rounds=60):
-    """Drive the human's turn (seat 1) until the match ends. The human
-    always targets the first living bot; bots run automatically."""
-    for _ in range(max_rounds):
+def play_full_match(room, max_steps=400):
+    """Drive a whole test-room match to the end: the human targets the
+    first living bot; bot turns are advanced one step at a time via
+    ``bot_step()`` (the same contract the UI uses)."""
+    for _ in range(max_steps):
         state = room.controller.match.state
         if state.phase.value != "PLAYING":
             return
-        if state.turns.current_seat != room.human_seat:
-            raise AssertionError("bots did not hand the turn back")
-        target = next(p.seat for p in state.alive_players if p.seat != 1)
-        room.select_target(target)
-        result = room.shoot()
-        if not result.get("ok"):
-            raise AssertionError("human action failed: %s" % result)
-    # loop guard: match should have finished within max_rounds
+        current = state.turns.current_seat
+        if current == room.human_seat:
+            target = next(p.seat for p in state.alive_players if p.seat != 1)
+            room.select_target(target)
+            result = room.shoot()
+            if not result.get("ok"):
+                raise AssertionError("human action failed: %s" % result)
+        else:
+            step = room.bot_step()
+            if not step.get("ok"):
+                raise AssertionError("bot step failed: %s" % step)
+            if not step.get("acted"):
+                raise AssertionError("bot owed an action but did not act")
+    raise AssertionError("match did not finish within max_steps")
 
 
 # ----------------------------------------------------------------------
@@ -92,26 +99,56 @@ def test_room_bot_names_are_unique_and_player_like():
     assert all(n.startswith("ربات") for n in names[1:])
 
 
-def test_room_bots_act_when_starter_is_a_bot():
-    # deterministic rng so the starter is forced to a bot seat
+def test_room_bots_do_not_act_inside_start():
+    # Bots never act during start(); the UI steps them one by one.
     rng = random.Random(11)
     room = TestRoom(rng=rng)
     result = room.start("مهدی", 3)
     assert result["ok"] is True
     state = result["state"]
+    kinds = [e["kind"] for e in state["events"]]
+    assert "SHOT_FIRED" not in kinds  # nothing fired yet
+    assert result["bots_pending"] == (state["turn_seat"] != 1)
     if state["turn_seat"] != 1:
-        # the opening bot turn already resolved before the state was
-        # returned: exactly one bot shot happened
-        kinds = [e["kind"] for e in state["events"]]
+        # one explicit step -> exactly one bot shot, turn moves on
+        step = room.bot_step()
+        assert step["ok"] is True and step["acted"] is True
+        assert step["shooter_seat"] == state["turn_seat"]
+        kinds = [e["kind"] for e in step["state"]["events"]]
         assert "SHOT_FIRED" in kinds
-        assert state["turn_seat"] == 1 or state["phase"] == "MATCH_ENDED"
+        assert step["state"]["turn_seat"] != state["turn_seat"] \
+            or step["state"]["phase"] == "MATCH_ENDED"
+
+
+def test_room_bot_step_reports_action_details():
+    room = TestRoom(rng=random.Random(21), settings={"initial_hearts": 1})
+    room.start("مهدی", 2)
+    steps = 0
+    while room.bot_turn_pending() and steps < 20:
+        step = room.bot_step()
+        assert step["ok"] is True
+        assert step["acted"] is True
+        assert step["shell"] in ("LIVE", "BLANK")
+        assert step["shooter"] and step["target"]
+        assert isinstance(step["target_died"], bool)
+        steps += 1
+    assert steps >= 1
+
+
+def test_room_step_without_pending_bot_is_noop():
+    room = TestRoom(rng=random.Random(31))
+    result = room.start("مهدی", 2)
+    if result["state"]["turn_seat"] == 1:
+        step = room.bot_step()
+        assert step["ok"] is True and step["acted"] is False
+        assert step["bots_pending"] is False
 
 
 def test_room_full_match_runs_to_winner():
     room = TestRoom(rng=random.Random(42), settings={"initial_hearts": 1})
     result = room.start("مهدی", 2)
     assert result["ok"] is True
-    human_play_until_turn(room)
+    play_full_match(room)
     state = room.controller.match.state
     assert state.phase.value == "MATCH_ENDED"
     assert state.winner_seat is not None
@@ -125,7 +162,7 @@ def test_room_full_match_runs_to_winner():
 def test_room_bots_follow_engine_rules():
     room = TestRoom(rng=random.Random(5), settings={"initial_hearts": 2})
     room.start("مهدی", 3)
-    human_play_until_turn(room)
+    play_full_match(room)
     state = room.controller.match.state
     # engine invariants hold: nobody self-targeted, magazine never leaked
     events = room.controller.events.history
@@ -138,16 +175,21 @@ def test_room_bots_follow_engine_rules():
 def test_room_next_match_reopens_with_bots():
     room = TestRoom(rng=random.Random(3), settings={"initial_hearts": 1})
     room.start("مهدی", 2)
-    human_play_until_turn(room)
+    play_full_match(room)
     assert room.controller.match.state.phase.value == "MATCH_ENDED"
     result = room.prepare_next_match()
     assert result["ok"] is True
     state = result["state"]
     assert state["phase"] == "PLAYING"
     assert len(state["players"]) == 3
-    # if a bot starts, its turn is already done; otherwise it is seat 1
-    assert state["turn_seat"] == 1 or "SHOT_FIRED" in \
-        [e["kind"] for e in state["events"]]
+    # bots never act inside prepare_next_match; the UI steps them itself
+    # (event history accumulates across matches, so compare counts)
+    events_after_prepare = len(state["events"])
+    assert result["bots_pending"] == (state["turn_seat"] != 1)
+    if state["turn_seat"] != 1:
+        step = room.bot_step()
+        assert step["acted"] is True
+        assert len(step["state"]["events"]) >= events_after_prepare + 2
 
 
 # ----------------------------------------------------------------------
@@ -162,20 +204,27 @@ def test_bridge_test_room_flow():
     state = api.get_game_state()["state"]
     assert len(state["players"]) == 4
 
-    # human actions route into the test room and bots answer automatically
-    game_state = api.get_game_state()["state"]
-    if game_state["turn_seat"] == 1:
-        target = next(p["seat"] for p in game_state["players"] if p["seat"] != 1)
+    # human actions route into the test room; bots answer via explicit
+    # steps (the UI shows each one slowly)
+    if state["turn_seat"] == 1:
+        target = next(p["seat"] for p in state["players"] if p["seat"] != 1)
         res = api.select_target(1, target)
         assert res["ok"] is True
         res = api.shoot(1)
         assert res["ok"] is True
         after = res["state"]
-        assert after["turn_seat"] == 1 or after["phase"] == "MATCH_ENDED"
+        assert res["bots_pending"] == (after["turn_seat"] != 1)
+    while api.get_game_state()["state"]["phase"] == "PLAYING" \
+            and api.get_game_state()["state"]["turn_seat"] != 1:
+        step = api.test_room_step()
+        assert step["ok"] is True and step["acted"] is True
+    assert api.get_game_state()["state"]["turn_seat"] == 1 \
+        or api.get_game_state()["state"]["phase"] == "MATCH_ENDED"
 
     res = api.reset_game()
     assert res["ok"] is True
     assert api.get_game_state()["state"]["phase"] == "LOBBY"
+    assert api.test_room_step()["ok"] is False  # room released
     # after reset, a plain local match works again (test room released)
     res = api.start_local_match(["الف", "ب"])
     assert res["ok"] is True
@@ -224,7 +273,7 @@ def test_bridge_records_finished_match(history_path):
     room = TestRoom(settings={"initial_hearts": 1})
     room.start("مهدی", 2)
     api._test_room = room
-    human_play_until_turn(room)
+    play_full_match(room)
     records = api.get_match_history()["records"]
     assert len(records) == 1
     assert records[0]["mode"] == "test"
@@ -352,7 +401,14 @@ def test_bridge_exposes_every_stage5_method_the_ui_calls():
             os.path.dirname(FRONTEND_DIR), "bridge", "api.py"),
             encoding="utf-8") as fh:
         api_source = fh.read()
-    for method in ("start_test_room", "get_match_history",
+    for method in ("start_test_room", "test_room_step", "get_match_history",
                    "clear_match_history", "get_blacklist",
                    "blacklist_add", "blacklist_remove"):
         assert ("def %s" % method) in api_source, "api.py lacks %s" % method
+
+
+def test_frontend_wires_slow_bot_stepping():
+    game_js = _read_frontend("js", "game.js")
+    assert "test_room_step" in game_js, "game.js never steps the bots"
+    html = _read_frontend("index.html")
+    assert "table-gun" in html, "game table lacks the gun icon"
