@@ -14,6 +14,7 @@ from bridge.game_controller import GameController
 from core.event_manager import EventManager
 from network import protocol
 from network.lobby import Lobby, LobbyError
+from storage import blacklist as blacklist_store
 from network.protocol import (
     CLIENT_ACTION,
     CLIENT_HELLO,
@@ -166,6 +167,12 @@ class GameServer:
                 self._send(conn, protocol.SERVER_ERROR, {
                     "code": "EXPECTED_HELLO", "message": "say HELLO first"})
                 return None
+            name = str(message.get("name") or "").strip()
+            if blacklist_store.is_blocked(name):
+                self._send(conn, protocol.SERVER_ERROR, {
+                    "code": "BLACKLISTED",
+                    "message": "این نام در بلک‌لیست سرور است"})
+                return None
             try:
                 player = self._lobby.add_client(message.get("name"), addr)
             except LobbyError as exc:
@@ -265,6 +272,7 @@ class GameServer:
                         "error": "at least 2 players are required"}
             self._ctrl = GameController(settings=self._settings, rng=self.rng,
                                         events=self._events)
+            self._ctrl.mode = "network"
             result = self._ctrl.start_local_match(names)
             if not result.get("ok"):
                 self._ctrl = None
