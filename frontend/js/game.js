@@ -19,6 +19,7 @@ const Game = (function () {
     UNKNOWN_TARGET: "در این جایگاه بازیکنی نیست",
     UNKNOWN_PLAYER: "این بازیکن وجود ندارد",
     PLAYER_DEAD: "این بازیکن حذف شده است",
+    NOT_ALLOWED: "این کار فقط از سمت میزبان ممکن است",
   };
 
   /* Event kind -> announcement board styling */
@@ -391,7 +392,15 @@ const Game = (function () {
   }
 
   async function leaveGame() {
-    await callGame("reset_game");
+    // network session (host server or client link): disconnect first, and
+    // let network.js stop its pollers; local mode just resets the engine
+    const lobby = await callGame("get_lobby");
+    if (lobby && lobby.ok && lobby.role !== "local") {
+      await callGame("leave_server");
+      if (window.Network) Network.resetToMenu();
+    } else {
+      await callGame("reset_game");
+    }
     const overlay = $("#winner-overlay");
     if (overlay) overlay.classList.add("hidden");
     UI.showPage("main-menu");
