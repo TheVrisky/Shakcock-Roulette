@@ -146,6 +146,8 @@ const Game = (function () {
     if (!res) return;
     if (res.ok) {
       showSetupErrors([]);
+      cancelBotLoop();
+      setTestMode(false);
       UI.showPage("game");
       render(res.state);
     } else {
@@ -190,6 +192,8 @@ const Game = (function () {
       return;
     }
     showTestRoomErrors([]);
+    cancelBotLoop();
+    setTestMode(true); // bots now act through the paced step loop
     UI.showPage("game");
     render(res.state);
   }
@@ -204,6 +208,28 @@ const Game = (function () {
    * ------------------------------------------------------------------ */
   let lastState = null;
   let lastPhase = null;
+
+  /* Test-room pacing (stage 5 fix): bots act ONE STEP per call, with a
+   * visible pause between actions, so the player can follow who did what.
+   * The bridge exposes test_room_step() for exactly one bot action. */
+  const BOT_FIRST_DELAY = 1300; // ms of silence after the human's shot
+  const BOT_STEP_DELAY = 1900;  // ms between two bot actions
+  let testMode = false;
+  let humanSeat = 1;
+  let botLoopRunning = false;
+  let botGen = 0;
+  let shotDelayTimer = null;
+
+  function setTestMode(on) {
+    testMode = !!on;
+    if (on) humanSeat = 1;
+  }
+
+  function cancelBotLoop() {
+    botGen++;                 // invalidate any in-flight loop
+    botLoopRunning = false;
+    if (shotDelayTimer) { clearTimeout(shotDelayTimer); shotDelayTimer = null; }
+  }
 
   function seatPosition(i, n) {
     // Seats distributed on an oval, starting from the top, clockwise.
@@ -309,14 +335,16 @@ const Game = (function () {
   function renderAnnouncements(state) {
     const list = $("#announce-list");
     if (!list) return;
+    const previousFirst = list.firstChild && list.firstChild.textContent;
     list.innerHTML = "";
     const events = (state.events || []).slice().reverse(); // newest first
-    for (const ev of events) {
+    events.forEach((ev, i) => {
       const li = document.createElement("li");
       li.textContent = ev.text;
       li.className = EVENT_CLASS[ev.kind] || "";
+      if (i === 0 && ev.text !== previousFirst) li.classList.add("ev-new");
       list.appendChild(li);
-    }
+    });
   }
 
   function renderHint(state) {
@@ -336,8 +364,47 @@ const Game = (function () {
   }
 
   /* ------------------------------------------------------------------
+   * Revolver icon: aims at the target (or turn) seat and recoils on shots
+   * ------------------------------------------------------------------ */
+  const TABLE_ASPECT = 1.6; // 16 / 10 — needed to compute aim angles
+
+  function seatPercent(state, seat) {
+    const players = state.players || [];
+    const idx = players.findIndex((p) => p.seat === seat);
+    if (idx < 0) return null;
+    return seatPosition(idx, players.length);
+  }
+
+  function updateGunAim(state) {
+    const rotator = $("#gun-rotator");
+    if (!rotator) return;
+    const seat = state.target_seat != null
+      ? state.target_seat : state.turn_seat;
+    const pos = seat != null ? seatPercent(state, seat) : null;
+    if (!pos) {
+      rotator.style.transform = "rotate(0deg)";
+      return;
+    }
+    const dx = (pos.x - 50) * TABLE_ASPECT;
+    const dy = pos.y - 50;
+    const angle = Math.atan2(dy, dx) * 180 / Math.PI;
+    rotator.style.transform = "rotate(" + angle.toFixed(1) + "deg)";
+  }
+
+  function fireGun() {
+    const gun = $("#table-gun");
+    if (!gun) return;
+    gun.classList.remove("firing");
+    void gun.offsetWidth; // restart the recoil animation
+    gun.classList.add("firing");
+    setTimeout(() => gun.classList.remove("firing"), 700);
+  }
+
+  /* ------------------------------------------------------------------
    * Turn timer (stage 5): counts down state.turn_seconds; expiry passes
    * the turn (the bridge routes force_end_turn for every role that may).
+   * In the test room the countdown only runs while it is the human's
+   * turn — bots act through the paced step loop instead.
    * ------------------------------------------------------------------ */
   let timerHandle = null;
   let timerDeadline = 0;
@@ -357,6 +424,7 @@ const Game = (function () {
     if (!el) return;
     const seconds = state.turn_seconds;
     if (state.phase !== "PLAYING" || !seconds || seconds <= 0) return;
+    if (testMode && state.turn_seat !== humanSeat) return; // bot thinking
     timerDeadline = Date.now() + seconds * 1000;
 
     const tick = () => {
@@ -384,7 +452,9 @@ const Game = (function () {
     renderCenter(state);
     renderAnnouncements(state);
     renderHint(state);
+    updateGunAim(state);
     startTurnTimer(state);
+    maybeRunBots(state);
     const ended = state.phase === "MATCH_ENDED";
     // victory sound exactly once per phase transition
     if (ended && lastPhase !== "MATCH_ENDED" && window.SFX) SFX.play("win");
@@ -398,6 +468,67 @@ const Game = (function () {
       } else {
         overlay.classList.add("hidden");
       }
+    }
+  }
+
+  /* ------------------------------------------------------------------
+   * Paced bot loop (test room): one bridge call = one bot action, with a
+   * visible pause, seat flash, sound and toast between actions.
+   * ------------------------------------------------------------------ */
+  function maybeRunBots(state) {
+    if (!testMode || botLoopRunning) return;
+    if (!state || state.phase !== "PLAYING") return;
+    if (state.turn_seat == null || state.turn_seat === humanSeat) return;
+    botLoop();
+  }
+
+  function botLoop() {
+    botLoopRunning = true;
+    const gen = ++botGen;
+    const wait = lastPhase === "PLAYING" ? BOT_STEP_DELAY : BOT_FIRST_DELAY;
+    setTimeout(() => botStepOnce(gen), wait);
+  }
+
+  async function botStepOnce(gen) {
+    if (gen !== botGen) return; // loop was cancelled (leave/reset)
+    const state = lastState;
+    if (!state || state.phase !== "PLAYING" ||
+        state.turn_seat === humanSeat) {
+      botLoopRunning = false;
+      return;
+    }
+    const res = await callGame("test_room_step");
+    if (gen !== botGen) return;
+    if (!res || !res.ok) {
+      botLoopRunning = false;
+      return;
+    }
+    if (!res.acted) {
+      botLoopRunning = false;
+      render(res.state);
+      return;
+    }
+    // show exactly what this one bot did
+    if (res.shell === "LIVE") {
+      flashSeat(res.target_seat, "hit-live", 900);
+      if (window.SFX) SFX.play(res.target_died ? "death" : "shot");
+      UI.toast(
+        res.shooter + " به " + res.target + " شلیک کرد — " +
+        (res.target_died ? res.target + " حذف شد!" : res.target + " یک قلب از دست داد"),
+        "error"
+      );
+    } else {
+      flashSeat(res.target_seat, "hit-blank", 900);
+      if (window.SFX) SFX.play("blank");
+      UI.toast(res.shooter + " به " + res.target + " شلیک کرد — فشنگ مشقی بود");
+    }
+    fireGun();
+    render(res.state);
+    if (gen !== botGen) return;
+    if (res.bots_pending) {
+      setTimeout(() => botStepOnce(gen), BOT_STEP_DELAY);
+    } else {
+      botLoopRunning = false;
     }
   }
 
@@ -416,6 +547,8 @@ const Game = (function () {
     if (!state || state.phase !== "PLAYING") return;
     const shooterSeat = state.turn_seat;
     if (player.status !== "ALIVE") return;
+    // while the paced bot loop is resolving turns, clicks are ignored
+    if (testMode && (botLoopRunning || shooterSeat !== humanSeat)) return;
 
     if (player.seat === shooterSeat) {
       UI.toast(ERROR_TEXT.SELF_TARGET, "error");
@@ -433,8 +566,11 @@ const Game = (function () {
       }
       const result = res.result || {};
       const target = playerBySeat(res.state, result.target_seat);
+      // show the shot first (recoil + flash + sound), THEN the new state —
+      // everything no longer happens in a blink
+      fireGun();
       if (result.shell === "LIVE") {
-        flashSeat(result.target_seat, "hit-live");
+        flashSeat(result.target_seat, "hit-live", 1100);
         if (window.SFX) SFX.play(result.target_died ? "death" : "shot");
         UI.toast(
           result.target_died
@@ -443,11 +579,16 @@ const Game = (function () {
           "error"
         );
       } else {
-        flashSeat(result.target_seat, "hit-blank");
+        flashSeat(result.target_seat, "hit-blank", 1100);
         if (window.SFX) SFX.play("blank");
         UI.toast("فشنگ مشقی بود — بی‌اثر");
       }
-      render(res.state);
+      const gen = botGen;
+      shotDelayTimer = setTimeout(() => {
+        shotDelayTimer = null;
+        if (gen !== botGen) return;
+        render(res.state); // render triggers the paced bot loop if needed
+      }, 750);
     } else {
       // first click: select (or change) the target
       const res = await callGame("select_target", shooterSeat, player.seat);
@@ -477,6 +618,9 @@ const Game = (function () {
   }
 
   async function leaveGame() {
+    // stop the paced bot loop and leave test mode first
+    cancelBotLoop();
+    setTestMode(false);
     // network session (host server or client link): disconnect first, and
     // let network.js stop its pollers; local mode just resets the engine
     const lobby = await callGame("get_lobby");
