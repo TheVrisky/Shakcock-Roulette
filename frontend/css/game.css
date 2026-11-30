@@ -1,89 +1,157 @@
-/* Shakcock Roulette — game table, seats, announcement board (stage 3) */
+/* Shakcock Roulette — game table, seats, announcement board (stage 3+) */
 
-/* ---------- Layout: table + announcements side by side ---------- */
-.page-game { width: 100%; }
+/* ---------- Layout: vertical board on top, big table below ---------- */
+/* .page-game must stay hidden unless active: keep display in sync with
+   the generic .page rules in main.css */
+.page.page-game { display: none; }
 
-.game-layout {
+.page.page-game.active {
   display: flex;
-  gap: 16px;
-  align-items: stretch;
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
 }
 
-.game-table-wrap {
-  flex: 1 1 520px;
-  min-width: 320px;
-}
-
+/* Announcement board: a narrow VERTICAL rectangle at the top-center.
+   It carries the match status lines and the rolling event log. */
 .announce-panel {
-  flex: 1 1 260px;
-  min-width: 240px;
-  max-width: 380px;
-  margin-top: 0;
-  padding: 14px 16px;
+  width: 100%;
+  max-width: 340px;   /* narrow on purpose — vertical, not horizontal */
+  margin: 0 auto 14px;
+  padding: 12px 14px;
+  border-color: var(--amber-dim);
+  box-shadow: 0 0 18px rgba(0, 0, 0, 0.5) inset,
+              0 0 14px rgba(255, 179, 71, 0.08);
 }
 
-@media (max-width: 860px) {
-  .announce-panel { max-width: none; }
+.board-status {
+  border-bottom: 1px dashed var(--border);
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  text-align: center;
 }
 
-/* ---------- Table ---------- */
+.board-phase {
+  color: var(--silver);
+  font-size: 12px;
+  letter-spacing: 1px;
+}
+
+.board-turn {
+  color: var(--amber);
+  font-size: clamp(15px, 2.2vw, 18px);
+  font-weight: 700;
+  text-shadow: 0 0 8px rgba(255, 179, 71, 0.3);
+}
+
+.board-magazine {
+  color: var(--gray);
+  font-size: 12px;
+}
+
+.board-target {
+  font-size: 12px;
+  color: var(--yellow);
+  min-height: 16px;
+}
+
+/* ---------- Table: bigger, centered, neutral felt ---------- */
+.game-table-wrap {
+  width: 100%;
+}
+
 .game-table {
   position: relative;
   width: 100%;
-  max-width: 640px;
-  aspect-ratio: 4 / 3;
+  max-width: 920px;           /* much bigger than before */
+  aspect-ratio: 16 / 10;
   margin: 0 auto;
   border-radius: 50% / 42%;
-  background: radial-gradient(ellipse at center, #0d1f10 0%, #081408 70%);
-  border: 2px solid var(--border);
+  background: radial-gradient(ellipse at center, #17191d 0%, #0b0c0e 70%);
+  border: 2px solid #3a4046;
   box-shadow:
-    0 0 24px rgba(51, 255, 102, 0.12),
-    0 0 40px rgba(0, 0, 0, 0.6) inset;
+    0 0 26px rgba(51, 255, 102, 0.10),
+    0 0 44px rgba(0, 0, 0, 0.65) inset;
 }
 
-.table-center {
+/* subtle inner rim, white-on-charcoal instead of all-green */
+.game-table::before {
+  content: "";
+  position: absolute;
+  inset: 14px 22px;
+  border-radius: 50% / 42%;
+  border: 1px dashed rgba(214, 222, 214, 0.16);
+  pointer-events: none;
+}
+
+/* ---------- Revolver in the middle ---------- */
+.table-gun {
   position: absolute;
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  width: 44%;
-  text-align: center;
-  color: var(--gray);
+  width: 120px;
+  z-index: 1;
+  pointer-events: none;
+  filter: drop-shadow(0 0 10px rgba(0, 0, 0, 0.8));
 }
 
-.table-center-title {
-  font-size: 12px;
-  letter-spacing: 1px;
-  color: var(--green-dim);
+.gun-rotator {
+  transition: transform 450ms cubic-bezier(0.34, 1.2, 0.5, 1);
 }
 
-.turn-label {
-  color: var(--green);
-  font-size: clamp(14px, 2.2vw, 18px);
-  font-weight: 700;
-  margin-top: 6px;
-  text-shadow: 0 0 8px rgba(51, 255, 102, 0.35);
+.gun-recoil {
+  animation: gun-idle 3.2s ease-in-out infinite;
+  transform-origin: 60% 55%;
 }
 
-.magazine-status {
-  margin-top: 6px;
-  font-size: 12px;
+@keyframes gun-idle {
+  0%, 100% { transform: rotate(0deg) translateY(0); }
+  50%      { transform: rotate(-2.5deg) translateY(-2px); }
 }
 
-.target-label {
-  margin-top: 4px;
-  font-size: 12px;
-  color: var(--yellow);
-  min-height: 18px;
+/* recoil kick + muzzle flash (added for ~650ms on every shot) */
+.table-gun.firing .gun-recoil {
+  animation: gun-recoil 620ms ease-out 1;
+}
+
+@keyframes gun-recoil {
+  0%   { transform: translateX(0) rotate(0); }
+  18%  { transform: translateX(-13px) rotate(-9deg); }
+  42%  { transform: translateX(-5px) rotate(-4deg); }
+  100% { transform: translateX(0) rotate(0); }
+}
+
+.gun-svg { display: block; width: 100%; }
+
+.gun-metal      { fill: #c9d1c9; stroke: #2b2e33; stroke-width: 1.5; }
+.gun-metal-dark { fill: #8f9991; stroke: #2b2e33; stroke-width: 1.5; }
+.gun-grip       { fill: #3a2417; stroke: #17100a; stroke-width: 1.5; }
+.gun-guard      { fill: none;    stroke: #c9d1c9; stroke-width: 5; }
+
+.gun-flash {
+  fill: #ffd633;
+  opacity: 0;
+}
+.table-gun.firing .gun-flash {
+  animation: gun-flash 520ms ease-out 1;
+}
+
+@keyframes gun-flash {
+  0%   { opacity: 0; }
+  15%  { opacity: 1; }
+  100% { opacity: 0; }
 }
 
 /* ---------- Seats ---------- */
 .seat {
   position: absolute;
   transform: translate(-50%, -50%);
-  width: 132px;
-  max-width: 30vw;
+  width: 138px;
+  max-width: 26vw;
   z-index: 2;
 }
 
@@ -98,7 +166,7 @@
 }
 
 .seat-name {
-  color: var(--text);
+  color: var(--white);
   font-size: 13px;
   font-weight: 700;
   overflow: hidden;
@@ -131,15 +199,15 @@
   box-shadow: 0 0 10px rgba(255, 214, 51, 0.35);
 }
 
-/* Current turn: green pulsing border */
+/* Current turn: amber pulsing border (warm accent, not everything-green) */
 .seat.turn .seat-card {
-  border-color: var(--green);
+  border-color: var(--amber);
   animation: seat-turn-pulse 1.4s ease-in-out infinite;
 }
 
 @keyframes seat-turn-pulse {
-  0%, 100% { box-shadow: 0 0 6px rgba(51, 255, 102, 0.25); }
-  50%      { box-shadow: 0 0 14px rgba(51, 255, 102, 0.55); }
+  0%, 100% { box-shadow: 0 0 6px rgba(255, 179, 71, 0.25); }
+  50%      { box-shadow: 0 0 14px rgba(255, 179, 71, 0.55); }
 }
 
 /* Selected target: yellow ring (first click) */
@@ -164,8 +232,8 @@
   animation: seat-shake 300ms;
 }
 .seat.hit-blank .seat-card {
-  border-color: var(--gray);
-  box-shadow: 0 0 10px rgba(154, 167, 154, 0.4);
+  border-color: var(--silver);
+  box-shadow: 0 0 10px rgba(215, 221, 227, 0.4);
 }
 
 @keyframes seat-shake {
@@ -174,18 +242,19 @@
   75%      { transform: translateX(4px); }
 }
 
-/* ---------- Announcement board ---------- */
+/* ---------- Announcement board list ---------- */
 .announce-title {
-  color: var(--green);
+  color: var(--amber);
   font-size: 15px;
   padding-bottom: 8px;
   margin-bottom: 8px;
-  border-bottom: 1px dashed var(--border);
+  border-bottom: 1px dashed var(--amber-dim);
+  text-align: center;
 }
 
 .announce-list {
   list-style: none;
-  max-height: 340px;
+  max-height: 210px;
   overflow-y: auto;
   font-size: 12px;
   line-height: 1.7;
@@ -193,13 +262,23 @@
 
 .announce-list li {
   padding: 4px 2px;
-  border-bottom: 1px dotted rgba(31, 77, 46, 0.5);
+  border-bottom: 1px dotted rgba(70, 74, 80, 0.5);
   color: var(--text);
 }
 
 .announce-list li.ev-good { color: var(--green); }
 .announce-list li.ev-bad  { color: var(--red); }
 .announce-list li.ev-warn { color: var(--yellow); }
+
+/* newest event slides in */
+.announce-list li.ev-new {
+  animation: announce-in 300ms ease-out;
+}
+
+@keyframes announce-in {
+  from { opacity: 0; transform: translateY(-5px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
 
 /* ---------- Action hint ---------- */
 .action-hint {
@@ -217,7 +296,7 @@
   position: fixed;
   inset: 0;
   z-index: 900;
-  background: rgba(2, 6, 2, 0.82);
+  background: rgba(4, 4, 6, 0.82);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -229,11 +308,11 @@
 
 .winner-box {
   background: var(--bg-panel);
-  border: 1px solid var(--green);
+  border: 1px solid var(--amber);
   border-radius: 8px;
   padding: 28px 36px;
   text-align: center;
-  box-shadow: 0 0 30px rgba(51, 255, 102, 0.3);
+  box-shadow: 0 0 30px rgba(255, 179, 71, 0.25);
 }
 
 .winner-title {
@@ -243,11 +322,11 @@
 }
 
 .winner-name {
-  color: var(--green);
+  color: var(--amber);
   font-size: clamp(20px, 4vw, 32px);
   font-weight: 700;
   margin: 12px 0 6px;
-  text-shadow: 0 0 12px rgba(51, 255, 102, 0.5);
+  text-shadow: 0 0 12px rgba(255, 179, 71, 0.45);
 }
 
 /* ---------- Local setup page ---------- */
@@ -275,7 +354,7 @@
   flex: 1;
   background: var(--bg-panel-alt);
   border: 1px solid var(--border);
-  color: var(--green);
+  color: var(--white);
   font-family: var(--font-stack);
   padding: 7px 10px;
   border-radius: 4px;
@@ -288,7 +367,7 @@
   padding: 14px 16px;
   border: 1px dashed var(--border);
   border-radius: 6px;
-  background: rgba(8, 20, 8, 0.5);
+  background: rgba(14, 16, 19, 0.5);
 }
 
 .lobby-line {
@@ -297,10 +376,10 @@
   margin-bottom: 6px;
 }
 
-.lobby-line span { color: var(--green); }
+.lobby-line span { color: var(--amber); }
 
 .lobby-subtitle {
-  color: var(--green-dim);
+  color: var(--silver);
   font-size: 13px;
   margin: 10px 0 6px;
 }
@@ -312,7 +391,7 @@
 
 .player-list .player-item {
   padding: 6px 8px;
-  border-bottom: 1px dotted rgba(31, 77, 46, 0.5);
+  border-bottom: 1px dotted rgba(70, 74, 80, 0.5);
   color: var(--text);
 }
 
@@ -332,8 +411,15 @@
 }
 
 .discovered-item span {
-  color: var(--green);
+  color: var(--amber);
   font-size: 12px;
 }
 
 .btn-small { padding: 3px 12px; font-size: 12px; }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 640px) {
+  .announce-panel { max-width: none; }
+  .table-gun { width: 84px; }
+  .announce-list { max-height: 160px; }
+}

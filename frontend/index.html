@@ -25,17 +25,17 @@
   <main id="pages" class="pages">
 
     <!-- ============ MAIN MENU ============ -->
-    <section id="page-main-menu" class="page active" data-page="main-menu">
+    <section id="page-main-menu" class="page page-main-menu active" data-page="main-menu">
       <nav class="menu-grid">
-        <button class="menu-btn" data-nav="local-setup">بازی محلی (آزمایشی)</button>
-        <button class="menu-btn" data-nav="test-room">اتاق تست (با ربات‌ها)</button>
-        <button class="menu-btn" data-nav="create-server">ساخت سرور</button>
-        <button class="menu-btn" data-nav="join-server">پیوستن به سرور</button>
-        <button class="menu-btn" data-nav="history">تاریخچه مسابقات</button>
-        <button class="menu-btn" data-nav="blacklist">بلک‌لیست</button>
-        <button class="menu-btn" data-nav="settings">تنظیمات</button>
-        <button class="menu-btn" data-nav="help">راهنمای بازی</button>
-        <button class="menu-btn" data-nav="about">درباره برنامه</button>
+        <button class="menu-btn accent-amber" data-nav="local-setup">بازی محلی (آزمایشی)</button>
+        <button class="menu-btn accent-cyan" data-nav="test-room">اتاق تست (با ربات‌ها)</button>
+        <button class="menu-btn accent-blue" data-nav="create-server">ساخت سرور</button>
+        <button class="menu-btn accent-violet" data-nav="join-server">پیوستن به سرور</button>
+        <button class="menu-btn accent-gold" data-nav="history">تاریخچه مسابقات</button>
+        <button class="menu-btn accent-red" data-nav="blacklist">بلک‌لیست</button>
+        <button class="menu-btn accent-silver" data-nav="settings">تنظیمات</button>
+        <button class="menu-btn accent-teal" data-nav="help">راهنمای بازی</button>
+        <button class="menu-btn accent-pink" data-nav="about">درباره برنامه</button>
         <button class="menu-btn menu-btn-danger" id="btn-quit">خروج</button>
       </nav>
       <div class="menu-footer">
@@ -98,6 +98,10 @@
         <div class="help-content">
           <h3>هدف بازی</h3>
           <p>۲ تا ۸ بازیکن دور یک میز جمع می‌شوند. هر بازیکن ۵ قلب دارد و آخرین بازیکن زنده برنده مسابقه است.</p>
+          <h3>فرق حالت‌های بازی چیست؟</h3>
+          <p><b>بازی محلی (آزمایشی):</b> همه بازیکنان انسانی هستند و پشت همین یک دستگاه می‌نشینند؛ بعد از هر شلیک، نوبت به نفر بعدی روی همان صندلی می‌رسد (بازی چرخشی یا Hotseat). این حالت بیشتر برای تست رابط کاربری و بازی با دوستان روی یک لپ‌تاپ مناسب است.</p>
+          <p><b>اتاق تست (با ربات‌ها):</b> فقط شما انسان هستید و جایگاه‌های دیگر را ربات‌ها می‌گیرند. ربات‌ها با دقیقاً همان موتور و قوانین بازی واقعی بازی می‌کنند و هر حرکتشان با مکث کوتاه در تابلوی اعلانات ثبت می‌شود؛ جایگاهی برای یادگیری بازی بدون نیاز به حریف انسانی.</p>
+          <p><b>ساخت سرور و پیوستن به سرور:</b> بازی واقعی چندنفره روی شبکه محلی (LAN). یک نفر سرور می‌سازد و بقیه از طریق جست‌وجوی خودکار یا وارد کردن IP و پورت به اتاق می‌پیوندند. هیچ اتصال اینترنتی لازم نیست.</p>
           <h3>مکانیزم انتخاب هدف و شلیک</h3>
           <p>در نوبت شما، با بردن موس روی جایگاه بازیکنان زنده، جایگاه مورد نظر زرد می‌شود. <b>کلیک اول</b> بازیکن را به‌عنوان هدف انتخاب می‌کند و <b>کلیک دوم</b> روی همان بازیکن شلیک را انجام می‌دهد. با انتخاب بازیکن دیگر، هدف قبلی لغو می‌شود.</p>
           <h3>خشاب و مهمات</h3>
@@ -154,25 +158,56 @@
 
     <!-- ============ GAME (stage 3) ============ -->
     <section id="page-game" class="page page-game" data-page="game">
-      <div class="game-layout">
-        <div class="game-table-wrap">
-          <div class="game-table" id="game-table">
-            <div class="table-center">
-              <div class="table-center-title" id="phase-label">—</div>
-              <div class="turn-label" id="turn-label">—</div>
-              <div class="turn-timer" id="turn-timer" hidden></div>
-              <div class="magazine-status" id="magazine-status">—</div>
-              <div class="target-label" id="target-label"></div>
-            </div>
-            <!-- seats are injected by game.js -->
-          </div>
-          <div id="action-hint" class="action-hint">—</div>
+      <!-- Announcement board: vertical rectangle, top-center of the page.
+           It also carries the match status lines (turn, timer, magazine,
+           target) that used to clutter the middle of the table. -->
+      <aside class="announce-panel panel">
+        <h2 class="announce-title">تابلو اعلانات</h2>
+        <div class="board-status">
+          <div class="board-phase" id="phase-label">—</div>
+          <div class="board-turn" id="turn-label">—</div>
+          <div class="turn-timer" id="turn-timer" hidden></div>
+          <div class="board-magazine" id="magazine-status">—</div>
+          <div class="board-target" id="target-label"></div>
         </div>
-        <aside class="announce-panel panel">
-          <h2 class="announce-title">تابلو اعلانات</h2>
-          <ul id="announce-list" class="announce-list"></ul>
-        </aside>
+        <ul id="announce-list" class="announce-list"></ul>
+      </aside>
+
+      <div class="game-table-wrap">
+        <div class="game-table" id="game-table">
+          <!-- Revolver icon in the middle: aims at the target/turn seat,
+               recoils when a shot is fired (see game.js + game.css) -->
+          <div class="table-gun" id="table-gun" aria-hidden="true">
+            <div class="gun-rotator" id="gun-rotator">
+              <div class="gun-recoil">
+                <svg class="gun-svg" viewBox="0 0 150 92" xmlns="http://www.w3.org/2000/svg">
+                  <!-- muzzle flash, hidden until firing -->
+                  <g class="gun-flash">
+                    <circle cx="6" cy="40" r="9"/>
+                    <path d="M6 22 L10 34 L2 34 Z"/>
+                    <path d="M6 58 L10 46 L2 46 Z"/>
+                  </g>
+                  <!-- barrel + slide -->
+                  <rect class="gun-metal" x="16" y="30" width="82" height="14" rx="3"/>
+                  <rect class="gun-metal-dark" x="16" y="44" width="64" height="7" rx="2"/>
+                  <!-- cylinder -->
+                  <rect class="gun-metal-dark" x="56" y="27" width="20" height="20" rx="4"/>
+                  <!-- hammer -->
+                  <path class="gun-metal" d="M100 30 l8 -8 5 4 -6 8 z"/>
+                  <!-- frame + trigger guard -->
+                  <path class="gun-metal" d="M96 44 h12 v10 h-8 z"/>
+                  <path class="gun-guard" d="M84 51 q2 14 16 14" />
+                  <!-- grip -->
+                  <path class="gun-grip" d="M96 54 L124 54 L116 88 L88 88 Z"/>
+                </svg>
+              </div>
+            </div>
+          </div>
+          <!-- seats are injected by game.js -->
+        </div>
+        <div id="action-hint" class="action-hint">—</div>
       </div>
+
       <div class="form-actions game-actions">
         <button type="button" class="btn btn-danger" id="btn-leave-game">خروج از بازی</button>
       </div>
