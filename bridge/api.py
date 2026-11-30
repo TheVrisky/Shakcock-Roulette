@@ -28,7 +28,13 @@ class ShakcockApi:
     """Exposed to JavaScript as window.pywebview.api."""
 
     def __init__(self):
-        self.window = None  # assigned by main.py after window creation
+        # Private on purpose: pywebview walks every public attribute of the
+        # js_api object, and a public "window" attribute makes it recurse
+        # into the WinForms native handle forever on Windows
+        # ("AccessibilityObject.Bounds.Empty.Empty... recursion"). See
+        # https://github.com/r0x0r/pywebview/issues/1815 — underscore-prefixed
+        # attributes are ignored by the bridge.
+        self._window = None  # assigned by main.py after window creation
         self.game = GameController()  # local match session (stage 3)
         self._role = "local"          # "local" | "host" | "client"
         self._server = None
@@ -67,8 +73,8 @@ class ShakcockApi:
     # ------------------------------------------------------------------
     def quit_app(self):
         self._teardown_network()
-        if self.window is not None:
-            self.window.destroy()
+        if self._window is not None:
+            self._window.destroy()
         return {"ok": True}
 
     # ------------------------------------------------------------------

@@ -28,7 +28,9 @@ def main():
         min_size=(config.WINDOW_MIN_WIDTH, config.WINDOW_MIN_HEIGHT),
         resizable=True,
     )
-    api.window = window
+    # Private attribute: pywebview must never walk the public "window"
+    # attribute (WinForms accessibility recursion on Windows).
+    api._window = window
 
     # Fullscreen toggle is exposed to the frontend through the bridge.
     webview.start()
