@@ -281,3 +281,59 @@
   border-radius: 4px;
   font-size: 14px;
 }
+
+/* ---------- Lobby (stage 4) ---------- */
+.lobby-box {
+  margin-top: 18px;
+  padding: 14px 16px;
+  border: 1px dashed var(--border);
+  border-radius: 6px;
+  background: rgba(8, 20, 8, 0.5);
+}
+
+.lobby-line {
+  font-size: 13px;
+  color: var(--gray);
+  margin-bottom: 6px;
+}
+
+.lobby-line span { color: var(--green); }
+
+.lobby-subtitle {
+  color: var(--green-dim);
+  font-size: 13px;
+  margin: 10px 0 6px;
+}
+
+.player-list {
+  list-style: none;
+  font-size: 13px;
+}
+
+.player-list .player-item {
+  padding: 6px 8px;
+  border-bottom: 1px dotted rgba(31, 77, 46, 0.5);
+  color: var(--text);
+}
+
+.player-list .player-disconnected {
+  color: var(--gray);
+  text-decoration: line-through;
+}
+
+.player-list .player-none { color: var(--gray); }
+
+.discovered-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  direction: ltr;
+}
+
+.discovered-item span {
+  color: var(--green);
+  font-size: 12px;
+}
+
+.btn-small { padding: 3px 12px; font-size: 12px; }
