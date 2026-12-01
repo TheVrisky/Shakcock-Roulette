@@ -15,7 +15,7 @@ import sys
 
 import config
 from bridge.game_controller import GameController
-from bridge.test_room import TestRoom, TestRoomError
+from bridge.tst_room import TestRoom, TestRoomError
 from network.client import ClientError, GameClient
 from network.discovery import DiscoveryAnnouncer, DiscoveryListener
 from network.server import GameServer
