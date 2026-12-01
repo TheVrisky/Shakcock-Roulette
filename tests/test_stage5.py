@@ -16,7 +16,7 @@ import pytest
 
 import config
 from bridge.api import ShakcockApi
-from bridge.test_room import TestRoom, TestRoomError
+from bridge.tst_room import TestRoom, TestRoomError
 from core.ammunition import ShellType
 from network.client import GameClient, ClientError
 from network.server import GameServer
