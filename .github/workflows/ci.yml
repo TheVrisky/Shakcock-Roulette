@@ -1,5 +1,3 @@
-"""CI: run the full pytest suite on Windows on every push/PR."""
-
 name: CI
 
 on:
