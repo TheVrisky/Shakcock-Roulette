@@ -1,7 +1,7 @@
 # Shakcock Roulette
 
 ![Python](https://img.shields.io/badge/Python-3.9%2B-blue)
-![Tests](https://img.shields.io/badge/tests-136%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-147%20passing-brightgreen)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-lightgrey)
 ![Offline](https://img.shields.io/badge/network-LAN%20only-orange)
 
@@ -42,8 +42,26 @@ python main.py
 ## 🧪 اجرای تست‌ها
 
 ```bash
-python -m pytest tests/ -v        # ۱۳۶ تست: موتور، Bridge، شبکه، اتاق تست، قرارداد UI
+python -m pytest tests/ -v        # ۱۴۷ تست: موتور، Bridge، شبکه، اتاق تست، بسته‌بندی
 ```
+
+## 📦 ساخت نسخه اجرایی (EXE / Linux)
+
+```bash
+pip install pyinstaller
+python build.py
+```
+
+خروجی در `dist/ShakcockRoulette/` ساخته می‌شود:
+
+| سیستم | فایل اجرایی | نکته |
+|-------|-------------|------|
+| Windows | `ShakcockRoulette.exe` | بدون پنجره کنسول، با آیکون اختصاصی |
+| Linux | `ShakcockRoulette` | همان بسته، همان ساختار |
+
+- `frontend/` داخل بسته خوانده می‌شود؛ تغییرات فرانت‌اند نیاز به build دوباره دارد.
+- `data/` (تنظیمات، تاریخچه، بلک‌لیست) **کنار فایل اجرایی** ساخته می‌شود و بین اجراها حفظ می‌ماند.
+- برای بررسی سلامت ابزارها بدون build واقعی: `python build.py --check`
 
 ## 🗺 وضعیت توسعه
 
@@ -54,7 +72,7 @@ python -m pytest tests/ -v        # ۱۳۶ تست: موتور، Bridge، شبک�
 | ۳ | رابط کاربری بازی: میز، جایگاه‌ها، تابلوی اعلانات | ✔ انجام شد |
 | ۴ | شبکه LAN: سرور، کلاینت، Discovery، لابی | ✔ انجام شد |
 | ۵ | امکانات تکمیلی: تایمر، تاریخچه، بلک‌لیست، صدا، اتاق تست | ✔ انجام شد |
-| ۶ | تست نهایی و بسته‌بندی (EXE / Linux) | در انتظار |
+| ۶ | تست نهایی و بسته‌بندی (EXE / Linux) | ✔ انجام شد |
 
 ## 🏗 معماری
 
@@ -85,7 +103,10 @@ python -m pytest tests/ -v        # ۱۳۶ تست: موتور، Bridge، شبک�
 ```text
 shakcock-roulette/
 ├── main.py            # نقطه ورود PyWebView
-├── config.py          # تنظیمات پیش‌فرض و اعتبارسنجی
+├── config.py          # تنظیمات پیش‌فرض و اعتبارسنجی + مسیرهای حالت فریز (EXE)
+├── build.py           # ساخت بسته اجرایی با PyInstaller
+├── shakcock.spec      # دستور ساخت PyInstaller (شامل frontend و آیکون)
+├── assets/            # icon.ico / icon.png
 ├── bridge/
 │   ├── api.py         # پل JavaScript ↔ Python + مسیریابی نقش‌ها
 │   ├── game_controller.py  # کنترلر بازی محلی (مرحله ۳)
@@ -96,7 +117,7 @@ shakcock-roulette/
 │                      #   server (authoritative), client
 ├── storage/           # ذخیره‌سازی محلی: settings, history, blacklist
 ├── frontend/          # index.html + css/ + js/ (خالص، بدون build؛ sfx.js = صدای WebAudio)
-└── tests/             # تست‌های pytest (موتور، bridge، شبکه، UI)
+└── tests/             # تست‌های pytest (موتور، bridge، شبکه، UI، بسته‌بندی)
 ```
 
 ## 🐧 نکات PyWebView روی Linux

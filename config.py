@@ -1,23 +1,59 @@
 """Configuration and default settings for Shakcock Roulette."""
 
 import os
+import sys
 
 APP_NAME = "Shakcock Roulette"
 APP_VERSION = "0.1.0"
 
-# Base directory of the project (parent of this file's directory)
+# ---------------------------------------------------------------------------
+# Paths. They differ between a source checkout and a PyInstaller bundle:
+#
+#   source:   everything lives next to this file; data/ is written there.
+#   frozen:   bundled read-only assets (frontend/) are unpacked into
+#             sys._MEIPASS, while data/ must live NEXT TO THE EXECUTABLE
+#             so settings/history/blacklist survive between runs.
+# ---------------------------------------------------------------------------
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-
-# Directory for local, offline data (settings, history, blacklists)
 DATA_DIR = os.path.join(BASE_DIR, "data")
-
-# Frontend entry point served inside the PyWebView window
 FRONTEND_DIR = os.path.join(BASE_DIR, "frontend")
 FRONTEND_ENTRY = os.path.join(FRONTEND_DIR, "index.html")
-
 SETTINGS_FILE = os.path.join(DATA_DIR, "settings.json")
 HISTORY_FILE = os.path.join(DATA_DIR, "match_history.json")
 BLACKLIST_FILE = os.path.join(DATA_DIR, "blacklist.json")
+
+
+def _is_frozen():
+    """True when running inside a PyInstaller bundle (one-file or one-dir)."""
+    return bool(getattr(sys, "frozen", False)) and hasattr(sys, "_MEIPASS")
+
+
+def recompute_paths():
+    """(Re)resolve all resource paths for the current run mode.
+
+    Tests call this after faking sys.frozen/_MEIPASS/executable; the app
+    itself resolves everything once at import time.
+    """
+    global BASE_DIR, DATA_DIR, FRONTEND_DIR, FRONTEND_ENTRY
+    global SETTINGS_FILE, HISTORY_FILE, BLACKLIST_FILE
+
+    if _is_frozen():
+        BASE_DIR = sys._MEIPASS  # bundled assets (frontend/) live here
+        # writable data next to the real executable, not in the temp dir
+        DATA_DIR = os.path.join(os.path.dirname(sys.executable), "data")
+    else:
+        BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+        DATA_DIR = os.path.join(BASE_DIR, "data")
+
+    FRONTEND_DIR = os.path.join(BASE_DIR, "frontend")
+    FRONTEND_ENTRY = os.path.join(FRONTEND_DIR, "index.html")
+    SETTINGS_FILE = os.path.join(DATA_DIR, "settings.json")
+    HISTORY_FILE = os.path.join(DATA_DIR, "match_history.json")
+    BLACKLIST_FILE = os.path.join(DATA_DIR, "blacklist.json")
+    return BASE_DIR
+
+
+recompute_paths()
 
 # Window defaults
 WINDOW_WIDTH = 1100
