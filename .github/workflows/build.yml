@@ -1,16 +1,9 @@
-"""Build the Windows EXE bundle (manual trigger or version tags).
-
-Manual run (workflow_dispatch): the EXE is uploaded as a workflow
-artifact you can download from the run page.
-Tag run (push a tag like v1.0.0): additionally creates a GitHub
-Release with the zipped bundle attached.
-"""
-
 name: Build Windows EXE
 
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     tags: ["v*"]
 
 jobs:
