@@ -124,14 +124,25 @@ def test_room_bot_step_reports_action_details():
     room = TestRoom(rng=random.Random(21), settings={"initial_hearts": 1})
     room.start("مهدی", 2)
     steps = 0
-    while room.bot_turn_pending() and steps < 20:
-        step = room.bot_step()
-        assert step["ok"] is True
-        assert step["acted"] is True
-        assert step["shell"] in ("LIVE", "BLANK")
-        assert step["shooter"] and step["target"]
-        assert isinstance(step["target_died"], bool)
-        steps += 1
+    # the starter depends on the rng: whoever holds the first turn, the
+    # human is driven through the real API and the bots one step at a time
+    guard = 0
+    state = room.controller.match.state
+    while (state.phase.value == "PLAYING" and steps < 3 and guard < 60):
+        guard += 1
+        if room.bot_turn_pending():
+            step = room.bot_step()
+            assert step["ok"] is True
+            assert step["acted"] is True
+            assert step["shell"] in ("LIVE", "BLANK")
+            assert step["shooter"] and step["target"]
+            assert isinstance(step["target_died"], bool)
+            steps += 1
+        else:
+            target = next(p.seat for p in state.alive_players if p.seat != 1)
+            assert room.select_target(target)["ok"] is True
+            assert room.shoot()["ok"] is True
+        state = room.controller.match.state
     assert steps >= 1
 
 
@@ -184,12 +195,16 @@ def test_room_next_match_reopens_with_bots():
     assert len(state["players"]) == 3
     # bots never act inside prepare_next_match; the UI steps them itself
     # (event history accumulates across matches, so compare counts)
-    events_after_prepare = len(state["events"])
+    # the recent-events window is capped at 10, so compare sequence
+    # numbers instead of list lengths
+    last_seq_after_prepare = max(
+        (e["seq"] for e in state["events"]), default=0)
     assert result["bots_pending"] == (state["turn_seat"] != 1)
     if state["turn_seat"] != 1:
         step = room.bot_step()
         assert step["acted"] is True
-        assert len(step["state"]["events"]) >= events_after_prepare + 2
+        step_seqs = [e["seq"] for e in step["state"]["events"]]
+        assert max(step_seqs, default=0) >= last_seq_after_prepare + 2
 
 
 # ----------------------------------------------------------------------
@@ -345,7 +360,7 @@ def test_public_state_includes_turn_seconds():
 
 def test_stage3_state_contract_still_has_no_magazine_leak():
     from core.match_manager import MatchManager
-    mm = MatchManager(settings={"magazine_min": 4, "magazine_max": 8})
+    mm = MatchManager(settings={"magazine_min": 8, "magazine_max": 15})
     mm.start_match(["الف", "ب"])
     public = mm.state.to_public_state([])
     assert "shells" not in (public["magazine"] or {})

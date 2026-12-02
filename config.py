@@ -21,6 +21,7 @@ FRONTEND_ENTRY = os.path.join(FRONTEND_DIR, "index.html")
 SETTINGS_FILE = os.path.join(DATA_DIR, "settings.json")
 HISTORY_FILE = os.path.join(DATA_DIR, "match_history.json")
 BLACKLIST_FILE = os.path.join(DATA_DIR, "blacklist.json")
+SCORES_FILE = os.path.join(DATA_DIR, "scores.json")
 
 
 def _is_frozen():
@@ -46,10 +47,11 @@ def recompute_paths():
         DATA_DIR = os.path.join(BASE_DIR, "data")
 
     FRONTEND_DIR = os.path.join(BASE_DIR, "frontend")
-    FRONTEND_ENTRY = os.path.join(FRONTEND_DIR, "index.html")
+    FRONTEND_ENTRY = os.path.join(BASE_DIR, "frontend", "index.html")
     SETTINGS_FILE = os.path.join(DATA_DIR, "settings.json")
     HISTORY_FILE = os.path.join(DATA_DIR, "match_history.json")
     BLACKLIST_FILE = os.path.join(DATA_DIR, "blacklist.json")
+    SCORES_FILE = os.path.join(DATA_DIR, "scores.json")
     return BASE_DIR
 
 
@@ -65,8 +67,12 @@ WINDOW_TITLE = APP_NAME
 # Default match rules (per the game design document)
 DEFAULT_SETTINGS = {
     "initial_hearts": 5,       # hearts each player starts with
-    "magazine_min": 4,         # minimum magazine size
-    "magazine_max": 8,         # maximum magazine size
+    # stage 7: the magazine is always 8..15 shells, composition random.
+    # The bounds are fixed game rules (not user-tunable any more) but
+    # stay in settings so tests and hosts can pin them.
+    "magazine_min": 8,         # minimum magazine size
+    "magazine_max": 15,        # maximum magazine size
+    "rounds_per_game": 7,      # rounds (دست) per full game; 1..999
     "turn_time": 15,           # seconds per turn
     "reconnect_time": 15,      # seconds allowed to reconnect
     "restart_countdown": 5,    # countdown before next match
@@ -116,8 +122,10 @@ def validate_settings(settings):
             clean[field] = value
 
     _check_int("initial_hearts", settings.get("initial_hearts"), 1, 20)
-    _check_int("magazine_min", settings.get("magazine_min"), 2, 12)
-    _check_int("magazine_max", settings.get("magazine_max"), 2, 20)
+    # stage 7: magazine bounds are fixed rules (8..15)
+    _check_int("magazine_min", settings.get("magazine_min"), 8, 15)
+    _check_int("magazine_max", settings.get("magazine_max"), 8, 15)
+    _check_int("rounds_per_game", settings.get("rounds_per_game"), 1, 999)
     _check_int("turn_time", settings.get("turn_time"), 5, 120)
     _check_int("reconnect_time", settings.get("reconnect_time"), 5, 120)
     _check_int("restart_countdown", settings.get("restart_countdown"), 3, 30)

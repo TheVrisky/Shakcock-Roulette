@@ -93,11 +93,11 @@ const Game = (function () {
   let lastState = null;
   let lastPhase = null;
 
-  /* Test-room pacing (stage 5 fix): bots act ONE STEP per call, with a
-   * visible pause between actions, so the player can follow who did what.
-   * The bridge exposes test_room_step() for exactly one bot action. */
-  const BOT_FIRST_DELAY = 1300; // ms of silence after the human's shot
-  const BOT_STEP_DELAY = 1900;  // ms between two bot actions
+  /* Test-room pacing (stage 7): bots act ONE STEP per call, with a
+   * visible pause between actions (~5s so the game feels real). The
+   * bridge exposes test_room_step() for exactly one bot action. */
+  const BOT_FIRST_DELAY = 3000; // ms of silence after the human's shot
+  const BOT_STEP_DELAY = 5000;  // ms between two bot actions
   let testMode = false;
   let humanSeat = 1;
   let botLoopRunning = false;
@@ -190,8 +190,12 @@ const Game = (function () {
     const targetLabel = $("#target-label");
     if (!phaseLabel) return;
 
+    const roundLine = state.rounds_total
+      ? " — دست " + faNum(state.round_number) + " از " + faNum(state.rounds_total)
+      : "";
+
     if (state.phase === "PLAYING") {
-      phaseLabel.textContent = "مسابقه در جریان است";
+      phaseLabel.textContent = "مسابقه در جریان است" + roundLine;
       const current = playerBySeat(state, state.turn_seat);
       turnLabel.textContent = "نوبت: " + (current ? current.name : "—");
       const loaded = state.magazine && state.magazine.loaded;
@@ -204,9 +208,14 @@ const Game = (function () {
       }
     } else if (state.phase === "MATCH_ENDED") {
       const winner = playerBySeat(state, state.winner_seat);
-      phaseLabel.textContent = "مسابقه تمام شد";
-      turnLabel.textContent = "برنده: " + (winner ? winner.name : "—");
-      magLabel.textContent = "";
+      phaseLabel.textContent = "پایان دست" + roundLine;
+      turnLabel.textContent = "برنده دست: " + (winner ? winner.name : "—");
+      magLabel.textContent = standingsLine(state);
+      targetLabel.textContent = "";
+    } else if (state.phase === "GAME_ENDED") {
+      phaseLabel.textContent = "بازی تمام شد";
+      turnLabel.textContent = "شاه تیر مشخص شد";
+      magLabel.textContent = standingsLine(state);
       targetLabel.textContent = "";
     } else {
       phaseLabel.textContent = "لابی";
@@ -214,6 +223,20 @@ const Game = (function () {
       magLabel.textContent = "";
       targetLabel.textContent = "";
     }
+  }
+
+  /* Persian digits for board labels */
+  function faNum(value) {
+    const digits = ["۰", "۱", "۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹"];
+    return String(value).replace(/\d/g, (d) => digits[+d]);
+  }
+
+  function standingsLine(state) {
+    const rows = state.round_wins || [];
+    if (!rows.length) return "";
+    return "امتیازها: " + rows
+      .map((r) => r.name + " " + faNum(r.wins))
+      .join(" | ");
   }
 
   function renderAnnouncements(state) {
@@ -236,7 +259,9 @@ const Game = (function () {
   }
 
   /* ------------------------------------------------------------------
-   * Revolver icon: aims at the target (or turn) seat and recoils on shots
+   * Revolver: sits at the SHOOTER's seat and its barrel points at the
+   * target (stage 7 fix — previously it sat in the middle and turned
+   * towards the shooter's own seat, so every shot looked like suicide).
    * ------------------------------------------------------------------ */
   const TABLE_ASPECT = 1.6; // 16 / 10 — needed to compute aim angles
 
@@ -248,18 +273,30 @@ const Game = (function () {
   }
 
   function updateGunAim(state) {
+    const gun = $("#table-gun");
     const rotator = $("#gun-rotator");
-    if (!rotator) return;
-    const seat = state.target_seat != null
-      ? state.target_seat : state.turn_seat;
-    const pos = seat != null ? seatPercent(state, seat) : null;
-    if (!pos) {
-      rotator.style.transform = "rotate(0deg)";
+    if (!gun || !rotator) return;
+    if (state.phase !== "PLAYING" || state.turn_seat == null) {
+      gun.classList.add("hidden");
       return;
     }
-    const dx = (pos.x - 50) * TABLE_ASPECT;
-    const dy = pos.y - 50;
+    const shooterPos = seatPercent(state, state.turn_seat);
+    if (!shooterPos) { gun.classList.add("hidden"); return; }
+    gun.classList.remove("hidden");
+
+    // aim at the selected target; without one, rest pointing at the
+    // table centre like a gun laid on the table
+    let targetPos = state.target_seat != null
+      ? seatPercent(state, state.target_seat) : null;
+    if (!targetPos) targetPos = { x: 50, y: 50 };
+    // both points live in the table's %-space; correct for the 16/10
+    // aspect so angles look right on screen
+    const dx = (targetPos.x - shooterPos.x) * TABLE_ASPECT;
+    const dy = targetPos.y - shooterPos.y;
     const angle = Math.atan2(dy, dx) * 180 / Math.PI;
+
+    gun.style.left = shooterPos.x + "%";
+    gun.style.top = shooterPos.y + "%";
     rotator.style.transform = "rotate(" + angle.toFixed(1) + "deg)";
   }
 
@@ -318,6 +355,119 @@ const Game = (function () {
     if (res && res.ok) render(res.state);
   }
 
+  /* ------------------------------------------------------------------
+   * Stage 7 round flow: ammo reveal banner, 5-second round-winner
+   * popup, golden king popup and the admin restart button.
+   * ------------------------------------------------------------------ */
+  let lastRevealKey = null;
+  let revealTimer = null;
+  let roundPopupShownFor = null;  // round number already popped up
+  let roundCountdownTimer = null;
+  let kingShown = false;
+
+  function maybeShowAmmoReveal(state) {
+    const banner = $("#ammo-reveal");
+    if (!banner) return;
+    const reveal = state.magazine_reveal;
+    if (!reveal || state.phase !== "PLAYING") {
+      return;
+    }
+    const key = JSON.stringify(reveal) + ":" + state.round_number;
+    if (key === lastRevealKey) return;
+    lastRevealKey = key;
+    const digits = ["۰", "۱", "۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹"];
+    const fa = (n) => String(n).replace(/\d/g, (d) => digits[+d]);
+    banner.innerHTML =
+      "<b>خشاب جدید</b> — " + fa(reveal.total) + " فشنگ: " +
+      "<span class='reveal-live'>" + fa(reveal.live) + " واقعی</span> و " +
+      "<span class='reveal-blank'>" + fa(reveal.blank) + " مشقی</span>";
+    banner.classList.remove("hidden");
+    if (window.SFX) SFX.play("turn");
+    if (revealTimer) clearTimeout(revealTimer);
+    revealTimer = setTimeout(() => banner.classList.add("hidden"), 3000);
+  }
+
+  function stopRoundCountdown() {
+    if (roundCountdownTimer) { clearInterval(roundCountdownTimer); roundCountdownTimer = null; }
+  }
+
+  /* MATCH_ENDED -> round-winner popup with a 5-second countdown, then
+   * the next round starts automatically (by the admin/host; clients
+   * just receive the broadcast). */
+  function maybeShowRoundPopup(state) {
+    const overlay = $("#winner-overlay");
+    if (!overlay) return;
+    if (state.phase !== "MATCH_ENDED" || state.winner_seat == null) {
+      if (state.phase === "PLAYING") roundPopupShownFor = null;
+      overlay.classList.add("hidden");
+      stopRoundCountdown();
+      return;
+    }
+    if (roundPopupShownFor === state.round_number) return; // already shown
+    roundPopupShownFor = state.round_number;
+
+    const winner = playerBySeat(state, state.winner_seat);
+    $("#winner-title").textContent =
+      "پایان دست " + faNum(state.round_number) + " از " + faNum(state.rounds_total);
+    $("#winner-name").textContent = winner ? winner.name : "—";
+    const score = (state.round_wins || []).find(
+      (r) => r.seat === state.winner_seat);
+    $("#winner-countdown").textContent =
+      "امتیاز این بازیکن: " + faNum(score ? score.wins : 0) +
+      " — دست بعدی تا ۵ ثانیه…";
+    overlay.classList.remove("hidden");
+    if (window.SFX) SFX.play("win");
+
+    let left = 5;
+    stopRoundCountdown();
+    roundCountdownTimer = setInterval(() => {
+      left -= 1;
+      const cd = $("#winner-countdown");
+      if (cd) cd.textContent = "دست بعدی تا " + faNum(Math.max(left, 0)) + " ثانیه…";
+      if (left <= 0) {
+        stopRoundCountdown();
+        overlay.classList.add("hidden");
+        nextMatch(true); // admin/host; clients ignore the "not allowed" error
+      }
+    }, 1000);
+  }
+
+  /* GAME_ENDED -> golden king popup with the standings; the restart
+   * button only shows for the admin (local/test/host). */
+  async function maybeShowKingPopup(state) {
+    const overlay = $("#king-overlay");
+    if (!overlay) return;
+    if (state.phase !== "GAME_ENDED" || state.game_winner_seat == null) {
+      overlay.classList.add("hidden");
+      if (state.phase === "PLAYING") kingShown = false;
+      return;
+    }
+    if (kingShown) return;
+    kingShown = true;
+    stopRoundCountdown();
+    $("#winner-overlay").classList.add("hidden");
+
+    const king = playerBySeat(state, state.game_winner_seat);
+    $("#king-name").textContent = king ? king.name : "—";
+    const list = $("#king-table");
+    list.innerHTML = "";
+    for (const row of state.round_wins || []) {
+      const li = document.createElement("li");
+      li.textContent = row.name + " — " + faNum(row.wins) + " برد";
+      if (row.seat === state.game_winner_seat) li.classList.add("king-row");
+      list.appendChild(li);
+    }
+    // admin check: everyone except a pure LAN client may restart
+    let isAdmin = true;
+    try {
+      const lobby = await callGame("get_lobby");
+      if (lobby && lobby.ok && lobby.role === "client") isAdmin = false;
+    } catch (err) { /* local mode stays admin */ }
+    $("#btn-king-restart").classList.toggle("hidden", !isAdmin);
+    overlay.classList.remove("hidden");
+    if (window.SFX) SFX.play("win");
+  }
+
   function render(state) {
     lastState = state;
     renderSeats(state);
@@ -326,20 +476,13 @@ const Game = (function () {
     updateGunAim(state);
     startTurnTimer(state);
     maybeRunBots(state);
-    const ended = state.phase === "MATCH_ENDED";
-    // victory sound exactly once per phase transition
-    if (ended && lastPhase !== "MATCH_ENDED" && window.SFX) SFX.play("win");
+    maybeShowAmmoReveal(state);
+    maybeShowRoundPopup(state);
+    maybeShowKingPopup(state);
+    const ended = state.phase === "MATCH_ENDED" ||
+                  state.phase === "GAME_ENDED";
     lastPhase = state.phase;
-    const overlay = $("#winner-overlay");
-    if (overlay) {
-      if (ended) {
-        const winner = playerBySeat(state, state.winner_seat);
-        $("#winner-name").textContent = winner ? winner.name : "—";
-        overlay.classList.remove("hidden");
-      } else {
-        overlay.classList.add("hidden");
-      }
-    }
+    return ended;
   }
 
   /* ------------------------------------------------------------------
@@ -482,11 +625,16 @@ const Game = (function () {
     if (res && res.ok) render(res.state);
   }
 
-  async function nextMatch() {
+  async function nextMatch(quiet) {
     const res = await callGame("prepare_next_match");
     if (!res) return;
-    if (res.ok) render(res.state);
-    else UI.toast(ERROR_TEXT[res.code] || res.error, "error");
+    if (res.ok) {
+      render(res.state);
+      return;
+    }
+    // clients receive "not allowed" from the auto-continue countdown:
+    // the host starts the next round and the broadcast updates everyone
+    if (!quiet) UI.toast(ERROR_TEXT[res.code] || res.error, "error");
   }
 
   async function leaveGame() {
@@ -504,6 +652,14 @@ const Game = (function () {
     }
     const overlay = $("#winner-overlay");
     if (overlay) overlay.classList.add("hidden");
+    const king = $("#king-overlay");
+    if (king) king.classList.add("hidden");
+    const banner = $("#ammo-reveal");
+    if (banner) banner.classList.add("hidden");
+    stopRoundCountdown();
+    roundPopupShownFor = null;
+    kingShown = false;
+    lastRevealKey = null;
     UI.showPage("main-menu");
     render({
       phase: "LOBBY", players: [], turn_seat: null, target_seat: null,
@@ -580,8 +736,11 @@ const Game = (function () {
     if (!$("#page-game")) return;
     // exit button opens the mini-menu instead of leaving directly
     $("#btn-leave-game").addEventListener("click", openExitMenu);
-    $("#btn-next-match").addEventListener("click", nextMatch);
+    $("#btn-next-match").addEventListener("click", () => nextMatch(false));
     $("#btn-winner-menu").addEventListener("click", leaveGame);
+    // golden king popup: admin restart (full game reset) + back to menu
+    $("#btn-king-restart").addEventListener("click", () => nextMatch(false));
+    $("#btn-king-menu").addEventListener("click", leaveGame);
     bindAnnounceToggle();
     bindExitMenu();
   }
