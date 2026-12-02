@@ -154,9 +154,9 @@ const Network = (function () {
    * ------------------------------------------------------------------ */
   async function createServer(ev) {
     ev.preventDefault();
-    const name = ($("#host-name").value || "").trim();
+    const name = ("#host-name" && $("#host-name").value || "").trim();
     if (!name) { showErrors("#create-server-errors", ["نام شما خالی است"]); return; }
-    const room = ($("#server-name").value || "").trim();
+    const room = ("#server-name" && $("#server-name").value || "").trim();
     const res = await callApi("host_create_server", name, room);
     if (!res) return;
     if (!res.ok) {
@@ -197,7 +197,7 @@ const Network = (function () {
     // empty port -> the app's default server port
     const portField = parseInt($("#join-port").value, 10);
     const port = Number.isFinite(portField) ? portField : 55440;
-    if (!name) { showErrors("#join-errors", ["نام بازیکن خالی است"]); return; }
+    if (!name) { showErrors("#join-errors", ["ابتدا از تنظیمات یک آیدی بسازید و انتخاب کنید"]); return; }
     if (!address) { showErrors("#join-errors", ["آدرس IP خالی است"]); return; }
     const res = await callApi("join_server", address, port, name);
     handleJoinResult(res);
@@ -206,7 +206,7 @@ const Network = (function () {
   async function joinDiscovered(server) {
     const name = ($("#join-name").value || "").trim();
     if (!name) {
-      showErrors("#join-errors", ["ابتدا نام بازیکن را وارد کنید"]);
+      showErrors("#join-errors", ["ابتدا از تنظیمات یک آیدی بسازید و انتخاب کنید"]);
       return;
     }
     const res = await callApi("join_server", server.ip, server.port, name);
@@ -301,6 +301,15 @@ const Network = (function () {
    * ------------------------------------------------------------------ */
   function init() {
     if (!$("#page-create-server")) return;
+    // fill the ID dropdowns whenever one of the network pages opens
+    document.body.addEventListener("click", (ev) => {
+      const nav = ev.target.closest("[data-nav]");
+      if (nav && ["create-server", "join-server", "test-room"]
+          .includes(nav.dataset.nav) && typeof App !== "undefined"
+          && App.refreshIdSelects) {
+        App.refreshIdSelects();
+      }
+    });
     $("#create-server-form").addEventListener("submit", createServer);
     $("#btn-host-start").addEventListener("click", hostStart);
     $("#btn-host-close").addEventListener("click", hostClose);
