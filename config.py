@@ -70,7 +70,12 @@ DEFAULT_SETTINGS = {
     "turn_time": 15,           # seconds per turn
     "reconnect_time": 15,      # seconds allowed to reconnect
     "restart_countdown": 5,    # countdown before next match
-    "sfx_enabled": True,
+    # --- sound ---
+    "sfx_enabled": True,       # master switch for sound effects
+    "sfx_volume": 70,          # 0..100 percent
+    # --- graphics ---
+    "scanlines_enabled": True,     # retro CRT scanline overlay
+    "animations_enabled": True,    # UI animations and transitions
 }
 
 # Server / network defaults
@@ -116,6 +121,7 @@ def validate_settings(settings):
     _check_int("turn_time", settings.get("turn_time"), 5, 120)
     _check_int("reconnect_time", settings.get("reconnect_time"), 5, 120)
     _check_int("restart_countdown", settings.get("restart_countdown"), 3, 30)
+    _check_int("sfx_volume", settings.get("sfx_volume"), 0, 100)
 
     if clean["magazine_min"] > clean["magazine_max"]:
         errors.append("magazine_min must not be greater than magazine_max")
@@ -125,5 +131,11 @@ def validate_settings(settings):
         )
 
     clean["sfx_enabled"] = bool(settings.get("sfx_enabled", DEFAULT_SETTINGS["sfx_enabled"]))
+    clean["scanlines_enabled"] = bool(
+        settings.get("scanlines_enabled", DEFAULT_SETTINGS["scanlines_enabled"])
+    )
+    clean["animations_enabled"] = bool(
+        settings.get("animations_enabled", DEFAULT_SETTINGS["animations_enabled"])
+    )
 
     return clean, errors
