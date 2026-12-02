@@ -13,7 +13,9 @@
 }
 
 /* Announcement board: a narrow VERTICAL rectangle at the top-center.
-   It carries the match status lines and the rolling event log. */
+   It carries the match status lines and the rolling event log.
+   Collapsed (default): only the newest message is visible; the burger
+   button toggles the full history. */
 .announce-panel {
   width: 100%;
   max-width: 340px;   /* narrow on purpose — vertical, not horizontal */
@@ -23,6 +25,50 @@
   box-shadow: 0 0 18px rgba(0, 0, 0, 0.5) inset,
               0 0 14px rgba(255, 179, 71, 0.08);
 }
+
+.announce-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+  border-bottom: 1px dashed var(--amber-dim);
+}
+
+.announce-title {
+  color: var(--amber);
+  font-size: 15px;
+  text-align: center;
+  flex: 1;
+  margin: 0;
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.announce-burger {
+  background: transparent;
+  border: 1px solid var(--amber-dim);
+  color: var(--amber);
+  font-size: 16px;
+  line-height: 1;
+  padding: 4px 10px;
+  border-radius: 4px;
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+
+.announce-burger:hover {
+  border-color: var(--amber);
+  box-shadow: 0 0 8px rgba(255, 179, 71, 0.35);
+}
+
+/* collapsed: hide everything but the newest message */
+.announce-panel.collapsed .announce-list {
+  max-height: none;
+  overflow: hidden;
+}
+.announce-panel.collapsed .announce-list li:nth-child(n+2) { display: none; }
 
 .board-status {
   border-bottom: 1px dashed var(--border);
@@ -125,7 +171,10 @@
   100% { transform: translateX(0) rotate(0); }
 }
 
-.gun-svg { display: block; width: 100%; }
+/* BUGFIX: the SVG is drawn muzzle-left while the aim angle is computed
+   with atan2 assuming a right-facing barrel — mirror the SVG so the
+   muzzle always points at the target seat. */
+.gun-svg { display: block; width: 100%; transform: scaleX(-1); }
 
 .gun-metal      { fill: #c9d1c9; stroke: #2b2e33; stroke-width: 1.5; }
 .gun-metal-dark { fill: #8f9991; stroke: #2b2e33; stroke-width: 1.5; }
@@ -243,15 +292,6 @@
 }
 
 /* ---------- Announcement board list ---------- */
-.announce-title {
-  color: var(--amber);
-  font-size: 15px;
-  padding-bottom: 8px;
-  margin-bottom: 8px;
-  border-bottom: 1px dashed var(--amber-dim);
-  text-align: center;
-}
-
 .announce-list {
   list-style: none;
   max-height: 210px;
@@ -280,16 +320,13 @@
   to   { opacity: 1; transform: translateY(0); }
 }
 
-/* ---------- Action hint ---------- */
-.action-hint {
-  text-align: center;
-  margin-top: 10px;
-  font-size: 13px;
-  color: var(--gray);
-  min-height: 20px;
+/* ---------- Exit button: fixed top-left (design request) ---------- */
+.game-exit {
+  position: fixed;
+  top: 14px;
+  left: 16px;
+  z-index: 800;
 }
-
-.game-actions { justify-content: center; }
 
 /* ---------- Winner overlay ---------- */
 .winner-overlay {
@@ -327,38 +364,6 @@
   font-weight: 700;
   margin: 12px 0 6px;
   text-shadow: 0 0 12px rgba(255, 179, 71, 0.45);
-}
-
-/* ---------- Local setup page ---------- */
-.local-players {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 14px;
-  max-width: 420px;
-}
-
-.local-player-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.local-player-row .player-index {
-  color: var(--gray);
-  font-size: 13px;
-  min-width: 22px;
-}
-
-.local-player-row input {
-  flex: 1;
-  background: var(--bg-panel-alt);
-  border: 1px solid var(--border);
-  color: var(--white);
-  font-family: var(--font-stack);
-  padding: 7px 10px;
-  border-radius: 4px;
-  font-size: 14px;
 }
 
 /* ---------- Lobby (stage 4) ---------- */

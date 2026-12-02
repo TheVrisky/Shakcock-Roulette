@@ -60,38 +60,15 @@ body {
 }
 
 /* ---------- Header ---------- */
+/* Compact header: logo/title/subtitle removed (design request);
+   only the connection status chip remains. */
 .app-header {
   text-align: center;
-  padding: 18px 12px 8px;
-}
-
-.ascii-logo {
-  font-family: var(--font-ascii);
-  color: var(--green-dim);
-  font-size: 11px;
-  line-height: 1.15;
-  direction: ltr;
-  user-select: none;
-}
-
-.app-title {
-  color: var(--white);
-  font-size: 26px;
-  letter-spacing: 2px;
-  text-shadow: 0 0 8px rgba(51, 255, 102, 0.4), 0 0 2px rgba(255, 255, 255, 0.6);
-  margin-top: 4px;
-  font-weight: 700;
-}
-
-.app-subtitle {
-  color: var(--gray);
-  font-size: 13px;
-  margin-top: 4px;
+  padding: 14px 12px 4px;
 }
 
 .conn-status {
   display: inline-block;
-  margin-top: 8px;
   padding: 2px 14px;
   font-size: 12px;
   border: 1px solid var(--border);
@@ -236,6 +213,4 @@ body {
 /* ---------- Responsive ---------- */
 @media (max-width: 560px) {
   .menu-grid { grid-template-columns: 1fr; }
-  .ascii-logo { display: none; }
-  .app-title { font-size: 20px; }
 }

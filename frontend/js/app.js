@@ -97,7 +97,7 @@
     for (const rec of records) {
       const li = document.createElement("li");
       li.className = "player-item history-item";
-      const modeLabel = rec.mode === "test" ? "اتاق تست"
+      const modeLabel = rec.mode === "test" ? "یک نفره"
         : rec.mode === "network" ? "شبکه" : "محلی";
       const title = document.createElement("span");
       title.textContent = "🏆 " + (rec.winner || "—") +

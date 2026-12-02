@@ -12,13 +12,6 @@
   <div class="scanlines" aria-hidden="true"></div>
 
   <header class="app-header">
-    <pre class="ascii-logo" aria-hidden="true">
- ____  _  _   ___  _  _  ___  _  _   ___  ___  _   __   ___
-/ ___|| || | / _ \| || ||_ _|| \| | / _ \|   \| | / /  / __|
-\___ \| \| || (_) | __ | | || .  || (_) | |) | |/ /  | (__=
- ___) |\___ |\___/|_||_||___||_|\_| \___/|___/|_|\_\  \___\</pre>
-    <h1 class="app-title">Shakcock Roulette</h1>
-    <div class="app-subtitle">روتینگ شانس، انتخاب هدف، دوئل نوبتی — نسخه LAN</div>
     <div id="conn-status" class="conn-status" data-state="offline">آفلاین</div>
   </header>
 
@@ -27,8 +20,7 @@
     <!-- ============ MAIN MENU ============ -->
     <section id="page-main-menu" class="page page-main-menu active" data-page="main-menu">
       <nav class="menu-grid">
-        <button class="menu-btn accent-amber" data-nav="local-setup">بازی محلی (آزمایشی)</button>
-        <button class="menu-btn accent-cyan" data-nav="test-room">اتاق تست (با ربات‌ها)</button>
+        <button class="menu-btn accent-cyan" data-nav="test-room">حالت یک نفره (با ربات‌ها)</button>
         <button class="menu-btn accent-blue" data-nav="create-server">ساخت سرور</button>
         <button class="menu-btn accent-violet" data-nav="join-server">پیوستن به سرور</button>
         <button class="menu-btn accent-gold" data-nav="history">تاریخچه مسابقات</button>
@@ -36,7 +28,6 @@
         <button class="menu-btn accent-silver" data-nav="settings">تنظیمات</button>
         <button class="menu-btn accent-teal" data-nav="help">راهنمای بازی</button>
         <button class="menu-btn accent-pink" data-nav="about">درباره برنامه</button>
-        <button class="menu-btn menu-btn-danger" id="btn-quit">خروج</button>
       </nav>
       <div class="menu-footer">
         <span id="app-version">نسخه —</span>
@@ -99,8 +90,7 @@
           <h3>هدف بازی</h3>
           <p>۲ تا ۸ بازیکن دور یک میز جمع می‌شوند. هر بازیکن ۵ قلب دارد و آخرین بازیکن زنده برنده مسابقه است.</p>
           <h3>فرق حالت‌های بازی چیست؟</h3>
-          <p><b>بازی محلی (آزمایشی):</b> همه بازیکنان انسانی هستند و پشت همین یک دستگاه می‌نشینند؛ بعد از هر شلیک، نوبت به نفر بعدی روی همان صندلی می‌رسد (بازی چرخشی یا Hotseat). این حالت بیشتر برای تست رابط کاربری و بازی با دوستان روی یک لپ‌تاپ مناسب است.</p>
-          <p><b>اتاق تست (با ربات‌ها):</b> فقط شما انسان هستید و جایگاه‌های دیگر را ربات‌ها می‌گیرند. ربات‌ها با دقیقاً همان موتور و قوانین بازی واقعی بازی می‌کنند و هر حرکتشان با مکث کوتاه در تابلوی اعلانات ثبت می‌شود؛ جایگاهی برای یادگیری بازی بدون نیاز به حریف انسانی.</p>
+          <p><b>حالت یک نفره (با ربات‌ها):</b> فقط شما انسان هستید و جایگاه‌های دیگر را ربات‌ها می‌گیرند. ربات‌ها با دقیقاً همان موتور و قوانین بازی واقعی بازی می‌کنند و هر حرکتشان با مکث کوتاه در تابلوی اعلانات ثبت می‌شود؛ جایگاهی برای یادگیری بازی بدون نیاز به حریف انسانی.</p>
           <p><b>ساخت سرور و پیوستن به سرور:</b> بازی واقعی چندنفره روی شبکه محلی (LAN). یک نفر سرور می‌سازد و بقیه از طریق جست‌وجوی خودکار یا وارد کردن IP و پورت به اتاق می‌پیوندند. هیچ اتصال اینترنتی لازم نیست.</p>
           <h3>مکانیزم انتخاب هدف و شلیک</h3>
           <p>در نوبت شما، با بردن موس روی جایگاه بازیکنان زنده، جایگاه مورد نظر زرد می‌شود. <b>کلیک اول</b> بازیکن را به‌عنوان هدف انتخاب می‌کند و <b>کلیک دوم</b> روی همان بازیکن شلیک را انجام می‌دهد. با انتخاب بازیکن دیگر، هدف قبلی لغو می‌شود.</p>
@@ -134,35 +124,19 @@
       </div>
     </section>
 
-    <!-- ============ LOCAL MATCH SETUP (stage 3) ============ -->
-    <section id="page-local-setup" class="page" data-page="local-setup">
-      <div class="panel">
-        <h2 class="panel-title">بازی محلی — نام بازیکنان</h2>
-        <p class="placeholder-note">
-          این حالت برای آزمایش رابط کاربری است: همه بازیکنان روی یک دستگاه نوبت می‌گیرند.
-          در مرحله شبکه، همین صفحه به لابی LAN متصل می‌شود.
-        </p>
-        <div id="local-players" class="local-players"></div>
-        <div class="form-actions">
-          <button type="button" class="btn" id="btn-add-player">افزودن بازیکن</button>
-          <button type="button" class="btn" id="btn-remove-player">حذف آخرین بازیکن</button>
-          <span class="hint" id="player-count-hint">۲ بازیکن (حداقل ۲، حداکثر ۸)</span>
-        </div>
-        <div id="local-setup-errors" class="error-box hidden"></div>
-        <div class="form-actions">
-          <button type="button" class="btn btn-primary" id="btn-start-local">شروع مسابقه</button>
-          <button type="button" class="btn" data-nav="main-menu">بازگشت به منو</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- ============ GAME (stage 3) ============ -->
+    <!-- ============ GAME ============ -->
     <section id="page-game" class="page page-game" data-page="game">
-      <!-- Announcement board: vertical rectangle, top-center of the page.
-           It also carries the match status lines (turn, timer, magazine,
-           target) that used to clutter the middle of the table. -->
-      <aside class="announce-panel panel">
-        <h2 class="announce-title">تابلو اعلانات</h2>
+      <!-- Exit button: fixed at top-left (design requirement) -->
+      <button type="button" class="btn btn-danger game-exit" id="btn-leave-game">خروج از بازی</button>
+
+      <!-- Announcement board with burger menu: collapsed shows only the
+           latest message, open shows the full history -->
+      <aside class="announce-panel panel collapsed" id="announce-panel">
+        <div class="announce-head">
+          <h2 class="announce-title">تابلو اعلانات</h2>
+          <button type="button" class="announce-burger" id="announce-toggle"
+                  aria-label="نمایش یا بستن تاریخچه" title="تاریخچه پیام‌ها">☰</button>
+        </div>
         <div class="board-status">
           <div class="board-phase" id="phase-label">—</div>
           <div class="board-turn" id="turn-label">—</div>
@@ -205,12 +179,8 @@
           </div>
           <!-- seats are injected by game.js -->
         </div>
-        <div id="action-hint" class="action-hint">—</div>
       </div>
 
-      <div class="form-actions game-actions">
-        <button type="button" class="btn btn-danger" id="btn-leave-game">خروج از بازی</button>
-      </div>
       <div id="winner-overlay" class="winner-overlay hidden">
         <div class="winner-box">
           <div class="winner-title">پایان مسابقه</div>
@@ -295,14 +265,14 @@
       </div>
     </section>
 
-    <!-- ============ TEST ROOM (stage 5) ============ -->
+    <!-- ============ SINGLE PLAYER / TEST ROOM (stage 5) ============ -->
     <section id="page-test-room" class="page" data-page="test-room">
       <div class="panel">
-        <h2 class="panel-title">اتاق تست</h2>
+        <h2 class="panel-title">حالت یک نفره</h2>
         <p class="placeholder-note">
-          میدان آزمایشی با ربات‌ها: شما بازیکن جایگاه ۱ هستید و ربات‌ها جای
-          بازیکنان دیگر می‌نشینند. همه‌چیز — موتور، قوانین، خشاب، نوبت‌ها و
-          تابلوی اعلانات — دقیقاً همان بازی واقعی است.
+          شما بازیکن جایگاه ۱ هستید و ربات‌ها جای بازیکنان دیگر می‌نشینند.
+          همه‌چیز — موتور، قوانین، خشاب، نوبت‌ها و تابلوی اعلانات — دقیقاً
+          همان بازی واقعی است.
         </p>
         <form id="test-room-form" class="settings-form">
           <div class="form-row">
@@ -323,7 +293,7 @@
           </div>
           <div id="test-room-errors" class="error-box hidden"></div>
           <div class="form-actions">
-            <button type="submit" class="btn btn-primary" id="btn-test-start">شروع اتاق تست</button>
+            <button type="submit" class="btn btn-primary" id="btn-test-start">شروع بازی یک نفره</button>
             <button type="button" class="btn" data-nav="main-menu">بازگشت</button>
           </div>
         </form>

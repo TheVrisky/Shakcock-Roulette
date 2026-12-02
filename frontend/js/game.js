@@ -1,4 +1,4 @@
-/* game.js — stage 3: game table UI, seats, announcements, two-click shooting */
+/* game.js — game table UI, seats, announcements, two-click shooting */
 "use strict";
 
 const Game = (function () {
@@ -51,123 +51,7 @@ const Game = (function () {
   }
 
   /* ------------------------------------------------------------------
-   * Local match setup page (2..8 player name inputs)
-   * ------------------------------------------------------------------ */
-  const MIN_PLAYERS = 2;
-  const MAX_PLAYERS = 8;
-
-  function playerRows() {
-    return document.querySelectorAll("#local-players .local-player-row");
-  }
-
-  function addPlayerRow(value) {
-    const rows = playerRows();
-    if (rows.length >= MAX_PLAYERS) {
-      UI.toast("حداکثر ۸ بازیکن مجاز است", "error");
-      return;
-    }
-    const container = $("#local-players");
-    const row = document.createElement("div");
-    row.className = "local-player-row";
-    const idx = document.createElement("span");
-    idx.className = "player-index";
-    idx.textContent = String(rows.length + 1);
-    const input = document.createElement("input");
-    input.type = "text";
-    input.maxLength = 20;
-    input.placeholder = "نام بازیکن " + (rows.length + 1);
-    if (value) input.value = value;
-    row.appendChild(idx);
-    row.appendChild(input);
-    container.appendChild(row);
-    updatePlayerHint();
-  }
-
-  function removePlayerRow() {
-    const rows = playerRows();
-    if (rows.length <= MIN_PLAYERS) {
-      UI.toast("حداقل ۲ بازیکن لازم است", "error");
-      return;
-    }
-    rows[rows.length - 1].remove();
-    updatePlayerHint();
-  }
-
-  function renumberRows() {
-    playerRows().forEach((row, i) => {
-      row.querySelector(".player-index").textContent = String(i + 1);
-      row.querySelector("input").placeholder = "نام بازیکن " + (i + 1);
-    });
-  }
-
-  function updatePlayerHint() {
-    const n = playerRows().length;
-    const hint = $("#player-count-hint");
-    if (hint) hint.textContent = n + " بازیکن (حداقل ۲، حداکثر ۸)";
-    const removeBtn = $("#btn-remove-player");
-    if (removeBtn) removeBtn.disabled = n <= MIN_PLAYERS;
-    const addBtn = $("#btn-add-player");
-    if (addBtn) addBtn.disabled = n >= MAX_PLAYERS;
-    renumberRows();
-  }
-
-  function showSetupErrors(errors) {
-    const box = $("#local-setup-errors");
-    if (!box) return;
-    if (errors && errors.length) {
-      box.textContent = errors.join(" | ");
-      box.classList.remove("hidden");
-    } else {
-      box.classList.add("hidden");
-    }
-  }
-
-  function collectPlayerNames() {
-    const names = [];
-    const errors = [];
-    playerRows().forEach((row, i) => {
-      const value = row.querySelector("input").value.trim();
-      if (!value) errors.push("نام بازیکن " + (i + 1) + " خالی است");
-      else names.push(value);
-    });
-    const seen = new Set();
-    for (const name of names) {
-      if (seen.has(name)) { errors.push("نام بازیکن‌ها نباید تکراری باشد"); break; }
-      seen.add(name);
-    }
-    return { names, errors };
-  }
-
-  async function startLocalMatch() {
-    const { names, errors } = collectPlayerNames();
-    showSetupErrors(errors);
-    if (errors.length) return;
-    const res = await callGame("start_local_match", names);
-    if (!res) return;
-    if (res.ok) {
-      showSetupErrors([]);
-      cancelBotLoop();
-      setTestMode(false);
-      UI.showPage("game");
-      render(res.state);
-    } else {
-      showSetupErrors([ERROR_TEXT[res.code] || res.error]);
-    }
-  }
-
-  function bindSetup() {
-    if (!$("#page-local-setup")) return;
-    $("#btn-add-player").addEventListener("click", () => addPlayerRow());
-    $("#btn-remove-player").addEventListener("click", removePlayerRow);
-    $("#btn-start-local").addEventListener("click", startLocalMatch);
-    // two default players; a third makes trying the table easier
-    addPlayerRow();
-    addPlayerRow();
-    addPlayerRow();
-  }
-
-  /* ------------------------------------------------------------------
-   * Test room (stage 5): 1 human + bots, exact same engine and UI
+   * Test room (single-player with bots, stage 5)
    * ------------------------------------------------------------------ */
   function showTestRoomErrors(errors) {
     const box = $("#test-room-errors");
@@ -188,7 +72,7 @@ const Game = (function () {
     const res = await callGame("start_test_room", name, botCount);
     if (!res) return;
     if (!res.ok) {
-      showTestRoomErrors([res.error || "شروع اتاق تست ناموفق بود"]);
+      showTestRoomErrors([res.error || "شروع بازی ناموفق بود"]);
       return;
     }
     showTestRoomErrors([]);
@@ -347,18 +231,6 @@ const Game = (function () {
     });
   }
 
-  function renderHint(state) {
-    const hint = $("#action-hint");
-    if (!hint) return;
-    if (state.phase === "PLAYING") {
-      hint.textContent = "کلیک اول: انتخاب هدف — کلیک دوم روی همان بازیکن: شلیک";
-    } else if (state.phase === "MATCH_ENDED") {
-      hint.textContent = "مسابقه تمام شد. می‌توانید مسابقه بعدی را آغاز کنید.";
-    } else {
-      hint.textContent = "—";
-    }
-  }
-
   function playerBySeat(state, seat) {
     return (state.players || []).find((p) => p.seat === seat) || null;
   }
@@ -403,8 +275,8 @@ const Game = (function () {
   /* ------------------------------------------------------------------
    * Turn timer (stage 5): counts down state.turn_seconds; expiry passes
    * the turn (the bridge routes force_end_turn for every role that may).
-   * In the test room the countdown only runs while it is the human's
-   * turn — bots act through the paced step loop instead.
+   * In the single-player mode the countdown only runs while it is the
+   * human's turn — bots act through the paced step loop instead.
    * ------------------------------------------------------------------ */
   let timerHandle = null;
   let timerDeadline = 0;
@@ -451,7 +323,6 @@ const Game = (function () {
     renderSeats(state);
     renderCenter(state);
     renderAnnouncements(state);
-    renderHint(state);
     updateGunAim(state);
     startTurnTimer(state);
     maybeRunBots(state);
@@ -472,8 +343,9 @@ const Game = (function () {
   }
 
   /* ------------------------------------------------------------------
-   * Paced bot loop (test room): one bridge call = one bot action, with a
-   * visible pause, seat flash, sound and toast between actions.
+   * Paced bot loop (single-player mode): one bridge call = one bot
+   * action, with a visible pause, seat flash, sound and toast between
+   * actions.
    * ------------------------------------------------------------------ */
   function maybeRunBots(state) {
     if (!testMode || botLoopRunning) return;
@@ -639,18 +511,29 @@ const Game = (function () {
     });
   }
 
+  /* ------------------------------------------------------------------
+   * Announcement board burger menu (design request): collapsed = only
+   * the newest message; open = full history.
+   * ------------------------------------------------------------------ */
+  function bindAnnounceToggle() {
+    const toggle = $("#announce-toggle");
+    const panel = $("#announce-panel");
+    if (!toggle || !panel) return;
+    toggle.addEventListener("click", () => panel.classList.toggle("collapsed"));
+  }
+
   function bindGamePage() {
     if (!$("#page-game")) return;
     $("#btn-leave-game").addEventListener("click", leaveGame);
     $("#btn-next-match").addEventListener("click", nextMatch);
     $("#btn-winner-menu").addEventListener("click", leaveGame);
+    bindAnnounceToggle();
   }
 
   /* ------------------------------------------------------------------
    * Bootstrap
    * ------------------------------------------------------------------ */
   function init() {
-    bindSetup();
     bindTestRoom();
     bindGamePage();
   }
@@ -661,5 +544,5 @@ const Game = (function () {
     init();
   }
 
-  return { render, refresh, startLocalMatch };
+  return { render, refresh };
 })();
