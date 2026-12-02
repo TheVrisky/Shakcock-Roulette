@@ -57,7 +57,7 @@ def test_lobby_snapshot_before_any_match():
 
 
 def test_start_local_match_ok_and_phase_playing():
-    api = fresh_api(settings={"initial_hearts": 3, "magazine_min": 4, "magazine_max": 4})
+    api = fresh_api(settings={"initial_hearts": 3, "magazine_min": 8, "magazine_max": 8})
     res = api.start_local_match(["آرش", "نازنین", "کیان"])
     assert res["ok"] is True
     state = res["state"]
@@ -78,7 +78,7 @@ def test_start_match_rejects_bad_player_count():
 
 
 def test_responses_are_json_serializable():
-    api = fresh_api(settings={"initial_hearts": 2, "magazine_min": 2, "magazine_max": 2})
+    api = fresh_api(settings={"initial_hearts": 2, "magazine_min": 8, "magazine_max": 8})
     res = api.start_local_match(["الف", "ب"])
     assert json.dumps(res, ensure_ascii=False)
     shooter = res["state"]["turn_seat"]
@@ -108,7 +108,7 @@ def find_leaked_shell_values(node):
 
 
 def test_public_state_never_leaks_magazine_composition():
-    api = fresh_api(settings={"initial_hearts": 2, "magazine_min": 4, "magazine_max": 8})
+    api = fresh_api(settings={"initial_hearts": 2, "magazine_min": 8, "magazine_max": 15})
     res = api.start_local_match(["الف", "ب", "ج"])
     magazine = res["state"]["magazine"]
     assert magazine is not None
@@ -247,7 +247,7 @@ def test_dead_target_cannot_be_selected():
 # Match end, winner overlay data, next match
 # ----------------------------------------------------------------------
 def test_match_flow_to_winner_and_next_match():
-    api = fresh_api(settings={"initial_hearts": 1, "magazine_min": 2, "magazine_max": 2})
+    api = fresh_api(settings={"initial_hearts": 1, "magazine_min": 8, "magazine_max": 8})
     res = api.start_local_match(["الف", "ب"])
     state = res["state"]
 
@@ -340,7 +340,7 @@ def test_announcements_are_persian_and_recent_is_limited():
 
 def test_full_flow_snapshot_stays_serializable_and_safe():
     """Smoke: 3-player match driven purely through the bridge API."""
-    api = fresh_api(settings={"initial_hearts": 5, "magazine_min": 4, "magazine_max": 8})
+    api = fresh_api(settings={"initial_hearts": 5, "magazine_min": 8, "magazine_max": 15})
     api.start_local_match(["آرش", "نازنین", "کیان"])
     for _ in range(60):
         state = api.get_game_state()["state"]

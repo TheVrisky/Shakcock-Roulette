@@ -37,7 +37,7 @@ class MatchManager:
     # Match lifecycle
     # ------------------------------------------------------------------
     def start_match(self, names):
-        """Start a brand-new match with the given player names (2..8)."""
+        """Start a brand-new GAME (all rounds reset) with player names."""
         names = [str(n).strip() for n in names if str(n).strip()]
         if not (2 <= len(names) <= config.MAX_PLAYERS_MAX):
             raise MatchError(
@@ -52,33 +52,63 @@ class MatchManager:
             seat: Player(name, seat, s["initial_hearts"])
             for seat, name in enumerate(names, start=1)
         }
+        # fresh multi-round game: stats reset, round 1
+        self.state.rounds_total = int(s.get("rounds_per_game", 7))
+        self.state.round_number = 1
+        self.state.round_wins = {}
+        self.state.game_winner_seat = None
         self._begin_round()
         self.events.log(
             "MATCH_STARTED",
-            f"مسابقه با {len(names)} بازیکن آغاز شد. شروع‌کننده: {self._player(self.state.starter_seat).name}",
+            f"بازی با {len(names)} بازیکن آغاز شد — {self.state.rounds_total} دست. "
+            f"شروع‌کننده: {self._player(self.state.starter_seat).name}",
         )
+        self._announce_magazine()
         self.events.log("TURN_CHANGED", f"نوبت {self._player(self.state.starter_seat).name} است.")
         return self.state
 
     def prepare_next_match(self):
-        """Auto-restart flow: same players, everything reset, new starter
-        that avoids the previous starter. Event history is preserved."""
+        """Continue the game after a round (or the whole game) ended.
+
+        - MATCH_ENDED and rounds remain -> start the next round (دست).
+        - GAME_ENDED -> admin pressed "بازی مجدد": full restart, stats reset.
+        """
+        if self.state.phase == GamePhase.GAME_ENDED:
+            for player in self.state.players.values():
+                player.reset(self.state.settings["initial_hearts"])
+            self.state.round_number = 1
+            self.state.round_wins = {}
+            self.state.game_winner_seat = None
+            self._begin_round()
+            self.events.log(
+                "MATCH_RESTARTED",
+                "بازی از ابتدا شروع مجدد شد. "
+                f"شروع‌کننده: {self._player(self.state.starter_seat).name}",
+            )
+            self._announce_magazine()
+            return self.state
         if self.state.phase != GamePhase.MATCH_ENDED:
             raise MatchError("MATCH_NOT_ENDED", "previous match has not finished")
+        if self.state.round_number >= self.state.rounds_total:
+            raise MatchError("MATCH_NOT_ENDED", "all rounds are already played")
         for player in self.state.players.values():
             player.reset(self.state.settings["initial_hearts"])
+        self.state.round_number += 1
         self._begin_round()
         self.events.log(
             "MATCH_RESTARTED",
-            f"مسابقه جدید آغاز شد. شروع‌کننده: {self._player(self.state.starter_seat).name}",
+            f"دست {self.state.round_number} از {self.state.rounds_total} آغاز شد. "
+            f"شروع‌کننده: {self._player(self.state.starter_seat).name}",
         )
-        self.events.log("TURN_CHANGED", f"نوبت {self._player(self.state.starter_seat).name} است.")
+        self._announce_magazine()
         return self.state
 
     def _begin_round(self):
         s = self.state.settings
         seats = sorted(self.state.players.keys())
         self.state.magazine = Magazine(s["magazine_min"], s["magazine_max"], rng=self.rng)
+        # stage 7: reveal the composition ONCE per reload (totals only)
+        self.state.magazine_reveal = self.state.magazine.to_reveal_dict()
         self.state.turns = TurnManager(
             seats, rng=self.rng, exclude_starter=self.state.starter_seat,
         )
@@ -86,6 +116,15 @@ class MatchManager:
         self.state.current_target_seat = None
         self.state.winner_seat = None
         self.state.phase = GamePhase.PLAYING
+
+    def _announce_magazine(self):
+        reveal = self.state.magazine_reveal or {}
+        if reveal:
+            self.events.log(
+                "MAGAZINE_LOADED",
+                f"خشاب جدید: {reveal.get('total')} فشنگ — "
+                f"{reveal.get('live')} واقعی و {reveal.get('blank')} مشقی.",
+            )
 
     # ------------------------------------------------------------------
     # Actions
@@ -135,6 +174,10 @@ class MatchManager:
             raise MatchError("EMPTY_MAGAZINE", "magazine is unexpectedly empty")
         self.state.current_target_seat = None
         magazine_rebuilt = self.state.magazine.ensure_loaded()
+        if magazine_rebuilt:
+            # fresh magazine: reveal the new composition once (totals only)
+            self.state.magazine_reveal = self.state.magazine.to_reveal_dict()
+            self._announce_magazine()
 
         self.events.log("SHOT_FIRED", f"{shooter.name} به {target.name} شلیک کرد.")
         if shell == ShellType.BLANK:
@@ -200,9 +243,33 @@ class MatchManager:
             return None
         winner = alive[0]
         self.state.winner_seat = winner.seat
-        self.state.phase = GamePhase.MATCH_ENDED
         self.state.current_target_seat = None
-        self.events.log("MATCH_FINISHED", f"{winner.name} برنده مسابقه شد.")
+
+        # --- stage 7: multi-round bookkeeping ---
+        self.state.round_wins[winner.seat] = \
+            self.state.round_wins.get(winner.seat, 0) + 1
+        if self.state.round_number >= self.state.rounds_total:
+            # the whole game is over: crown the شاه‌تیر (top scorer)
+            self.state.phase = GamePhase.GAME_ENDED
+            standings = self.state.round_standings()
+            top = standings[0] if standings else None
+            self.state.game_winner_seat = top["seat"] if top else None
+            self.events.log(
+                "MATCH_FINISHED",
+                f"{winner.name} برنده دست {self.state.round_number} شد.",
+            )
+            if top:
+                self.events.log(
+                    "GAME_FINISHED",
+                    f"شاه‌تیر: {top['name']} با {top['wins']} برد!",
+                )
+        else:
+            self.state.phase = GamePhase.MATCH_ENDED
+            self.events.log(
+                "MATCH_FINISHED",
+                f"{winner.name} برنده دست {self.state.round_number} از "
+                f"{self.state.rounds_total} شد.",
+            )
         return winner.seat
 
     def _assert_playing(self):
