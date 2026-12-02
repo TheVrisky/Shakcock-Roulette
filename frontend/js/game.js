@@ -66,7 +66,7 @@ const Game = (function () {
 
   async function startTestRoom(ev) {
     ev.preventDefault();
-    const name = ($("#test-name").value || "").trim();
+    const name = ("#test-name" && $("#test-name").value || "").trim();
     const botCount = parseInt($("#test-bot-count").value, 10);
     if (!name) { showTestRoomErrors(["نام شما خالی است"]); return; }
     const res = await callGame("start_test_room", name, botCount);
@@ -522,12 +522,68 @@ const Game = (function () {
     toggle.addEventListener("click", () => panel.classList.toggle("collapsed"));
   }
 
+  /* ------------------------------------------------------------------
+   * Exit mini-menu (design request): clicking "خروج از بازی" opens a
+   * small dialog instead of leaving instantly. Options: keep playing,
+   * back to the main menu, or quit the whole app. Escape resumes.
+   * ------------------------------------------------------------------ */
+  function openExitMenu() {
+    const overlay = $("#exit-menu-overlay");
+    if (!overlay) { leaveGame(); return; } // markup missing: old behavior
+    if (window.SFX) SFX.play("open");
+    overlay.classList.remove("hidden");
+  }
+
+  function closeExitMenu() {
+    const overlay = $("#exit-menu-overlay");
+    if (!overlay) return;
+    overlay.classList.add("hidden");
+  }
+
+  async function quitApp() {
+    if (bridgeReady()) {
+      try {
+        await window.pywebview.api.quit_app();
+        return;
+      } catch (err) {
+        /* fall through to the browser fallback */
+      }
+    }
+    window.close();
+  }
+
+  function bindExitMenu() {
+    const overlay = $("#exit-menu-overlay");
+    if (!overlay) return;
+    $("#btn-exit-resume").addEventListener("click", () => {
+      if (window.SFX) SFX.play("close");
+      closeExitMenu();
+    });
+    $("#btn-exit-menu").addEventListener("click", () => {
+      closeExitMenu();
+      leaveGame();
+    });
+    $("#btn-exit-app").addEventListener("click", quitApp);
+    // click on the dark backdrop also resumes the game
+    overlay.addEventListener("click", (ev) => {
+      if (ev.target === overlay) closeExitMenu();
+    });
+    // Escape closes the mini-menu
+    document.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape" && !overlay.classList.contains("hidden")) {
+        closeExitMenu();
+      }
+    });
+  }
+
   function bindGamePage() {
     if (!$("#page-game")) return;
-    $("#btn-leave-game").addEventListener("click", leaveGame);
+    // exit button opens the mini-menu instead of leaving directly
+    $("#btn-leave-game").addEventListener("click", openExitMenu);
     $("#btn-next-match").addEventListener("click", nextMatch);
     $("#btn-winner-menu").addEventListener("click", leaveGame);
     bindAnnounceToggle();
+    bindExitMenu();
   }
 
   /* ------------------------------------------------------------------

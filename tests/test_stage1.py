@@ -70,6 +70,24 @@ def test_validate_settings_swaps_inverted_magazine_bounds():
     assert clean["magazine_min"] <= clean["magazine_max"]
 
 
+def test_validate_settings_sound_and_graphics_keys():
+    clean, errors = config.validate_settings({
+        "sfx_enabled": True,
+        "sfx_volume": 85,
+        "scanlines_enabled": False,
+        "animations_enabled": False,
+    })
+    assert errors == []
+    assert clean["sfx_enabled"] is True
+    assert clean["sfx_volume"] == 85
+    assert clean["scanlines_enabled"] is False
+    assert clean["animations_enabled"] is False
+    # out-of-range volume falls back to the default
+    clean2, errors2 = config.validate_settings({"sfx_volume": 300})
+    assert errors2
+    assert clean2["sfx_volume"] == config.DEFAULT_SETTINGS["sfx_volume"]
+
+
 # ----------------------------------------------------------------------
 # Settings storage
 # ----------------------------------------------------------------------
