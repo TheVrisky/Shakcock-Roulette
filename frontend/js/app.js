@@ -9,6 +9,23 @@
   }
 
   /* ------------------------------------------------------------------
+   * Graphics settings applied live via body classes
+   * ------------------------------------------------------------------ */
+  function applyGraphics(settings) {
+    if (!settings) return;
+    document.body.classList.toggle(
+      "no-scanlines", settings.scanlines_enabled === false);
+    document.body.classList.toggle(
+      "no-animations", settings.animations_enabled === false);
+  }
+
+  function applySoundSettings(settings) {
+    if (!settings || !window.SFX) return;
+    SFX.setEnabled(settings.sfx_enabled);
+    SFX.setVolume(settings.sfx_volume);
+  }
+
+  /* ------------------------------------------------------------------
    * Settings page
    * ------------------------------------------------------------------ */
   function fillSettingsForm(settings) {
@@ -21,6 +38,10 @@
     form.elements.reconnect_time.value = settings.reconnect_time;
     form.elements.restart_countdown.value = settings.restart_countdown;
     form.elements.sfx_enabled.checked = !!settings.sfx_enabled;
+    form.elements.sfx_volume.value = settings.sfx_volume;
+    form.elements.scanlines_enabled.checked = !!settings.scanlines_enabled;
+    form.elements.animations_enabled.checked = !!settings.animations_enabled;
+    updateVolumeHint(parseInt(settings.sfx_volume, 10));
   }
 
   function collectSettingsForm() {
@@ -33,7 +54,18 @@
       reconnect_time: parseInt(form.elements.reconnect_time.value, 10),
       restart_countdown: parseInt(form.elements.restart_countdown.value, 10),
       sfx_enabled: form.elements.sfx_enabled.checked,
+      sfx_volume: parseInt(form.elements.sfx_volume.value, 10),
+      scanlines_enabled: form.elements.scanlines_enabled.checked,
+      animations_enabled: form.elements.animations_enabled.checked,
     };
+  }
+
+  function updateVolumeHint(value) {
+    const hint = document.getElementById("sfx-volume-hint");
+    if (!hint) return;
+    const digits = ["۰", "۱", "۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹"];
+    const fa = String(value).replace(/\d/g, (d) => digits[+d]);
+    hint.textContent = fa + "٪";
   }
 
   function showSettingsErrors(errors) {
@@ -51,7 +83,11 @@
     if (!bridgeReady()) return;
     try {
       const res = await window.pywebview.api.get_settings();
-      if (res && res.ok) fillSettingsForm(res.settings);
+      if (res && res.ok) {
+        fillSettingsForm(res.settings);
+        applyGraphics(res.settings);
+        applySoundSettings(res.settings);
+      }
     } catch (err) {
       UI.toast("خواندن تنظیمات ناموفق بود", "error");
     }
@@ -60,6 +96,13 @@
   function bindSettingsForm() {
     const form = document.getElementById("settings-form");
     if (!form) return;
+    // live volume preview while dragging the slider
+    form.elements.sfx_volume.addEventListener("input", (ev) => {
+      const value = parseInt(ev.target.value, 10);
+      updateVolumeHint(value);
+      if (window.SFX) SFX.setVolume(value);
+      if (form.elements.sfx_enabled.checked && window.SFX) SFX.play("click");
+    });
     form.addEventListener("submit", async (ev) => {
       ev.preventDefault();
       if (!bridgeReady()) {
@@ -71,7 +114,8 @@
         const res = await window.pywebview.api.save_settings(payload);
         fillSettingsForm(res.settings);
         showSettingsErrors(res.errors);
-        if (window.SFX) SFX.setEnabled(payload.sfx_enabled);
+        applySoundSettings(payload);
+        applyGraphics(payload);
         if (res.ok) UI.toast("تنظیمات ذخیره شد");
         else UI.toast("ذخیره تنظیمات ناموفق بود", "error");
       } catch (err) {
@@ -243,6 +287,7 @@
     document.body.addEventListener("click", (ev) => {
       const navBtn = ev.target.closest("[data-nav]");
       if (navBtn) {
+        if (window.SFX) SFX.play("click");
         UI.showPage(navBtn.dataset.nav);
         return;
       }
