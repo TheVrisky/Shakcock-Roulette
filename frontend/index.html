@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Shakcock Roulette</title>
+  <link rel="stylesheet" href="css/fonts.css">
   <link rel="stylesheet" href="css/main.css">
   <link rel="stylesheet" href="css/components.css">
   <link rel="stylesheet" href="css/game.css">
@@ -28,6 +29,7 @@
         <button class="menu-btn accent-cyan" data-nav="test-room">حالت یک نفره (با ربات‌ها)</button>
         <button class="menu-btn accent-blue" data-nav="create-server">ساخت سرور</button>
         <button class="menu-btn accent-violet" data-nav="join-server">پیوستن به سرور</button>
+        <button class="menu-btn accent-gold" data-nav="scoreboard">جدول امتیازات</button>
         <button class="menu-btn accent-gold" data-nav="history">تاریخچه مسابقات</button>
         <button class="menu-btn accent-red" data-nav="blacklist">بلک‌لیست</button>
         <button class="menu-btn accent-silver" data-nav="settings">تنظیمات</button>
@@ -50,14 +52,9 @@
             <span class="hint">پیش‌فرض: ۵</span>
           </div>
           <div class="form-row">
-            <label for="set-mag-min">حداقل اندازه خشاب</label>
-            <input type="number" id="set-mag-min" name="magazine_min" min="2" max="12">
-            <span class="hint">پیش‌فرض: ۴</span>
-          </div>
-          <div class="form-row">
-            <label for="set-mag-max">حداکثر اندازه خشاب</label>
-            <input type="number" id="set-mag-max" name="magazine_max" min="2" max="20">
-            <span class="hint">پیش‌فرض: ۸</span>
+            <label for="set-rounds">تعداد دست‌های هر بازی</label>
+            <input type="number" id="set-rounds" name="rounds_per_game" min="1" max="999">
+            <span class="hint">پیش‌فرض: ۷ — برنده هر دست یک امتیاز می‌گیرد</span>
           </div>
           <div class="form-row">
             <label for="set-turn-time">زمان هر نوبت (ثانیه)</label>
@@ -99,6 +96,22 @@
             <button type="button" class="btn" data-nav="main-menu">بازگشت</button>
           </div>
         </form>
+
+        <h3 class="settings-section">مدیریت آیدی بازیکنان</h3>
+        <p class="placeholder-note">
+          آیدی‌های این فهرست در منوهای بازی (ساخت سرور، پیوستن، حالت یک نفره)
+          انتخاب می‌شوند؛ تغییر نام فقط از همین‌جا انجام می‌شود و امتیازات
+          قبلی به آیدی جدید منتقل می‌شود.
+        </p>
+        <form id="id-add-form" class="settings-form id-manager">
+          <div class="form-row">
+            <label for="id-new-name">آیدی جدید</label>
+            <input type="text" id="id-new-name" maxlength="20" placeholder="مثلاً مهدی">
+            <button type="submit" class="btn btn-primary btn-small" id="btn-id-add">افزودن</button>
+          </div>
+          <div id="id-errors" class="error-box hidden"></div>
+        </form>
+        <ul id="id-list" class="record-list"></ul>
       </div>
     </section>
 
@@ -115,7 +128,9 @@
           <h3>مکانیزم انتخاب هدف و شلیک</h3>
           <p>در نوبت شما، با بردن موس روی جایگاه بازیکنان زنده، جایگاه مورد نظر زرد می‌شود. <b>کلیک اول</b> بازیکن را به‌عنوان هدف انتخاب می‌کند و <b>کلیک دوم</b> روی همان بازیکن شلیک را انجام می‌دهد. با انتخاب بازیکن دیگر، هدف قبلی لغو می‌شود.</p>
           <h3>خشاب و مهمات</h3>
-          <p>خشاب بین ۴ تا ۸ فشند دارد؛ ترکیبی از فشنگ واقعی (Live) و مشقی (Blank). ترتیب فشنگ‌ها مخفی است. فشنگ واقعی یک قلب از هدف می‌کاهد؛ فشنگ مشقی بی‌اثر است و نوبت به بازیکن بعدی منتقل می‌شود.</p>
+          <p>در ابتدای هر خشاب، روی میز نشان داده می‌شود که چند فشنگ واقعی و چند فشنگ مشقی در خشاب است (حدود ۳ ثانیه). هر خشاب بین ۸ تا ۱۵ فشنگ دارد؛ همیشه حداقل ۲ فشنگ واقعی و حداکثر ۶ فشنگ مشقی. ترتیب فشنگ‌ها مخفی است. فشنگ واقعی یک قلب از هدف می‌کاهد؛ فشنگ مشقی بی‌اثر است.</p>
+          <h3>دست‌ها و شاه تیر</h3>
+          <p>هر بازی از چند «دست» تشکیل می‌شود (پیش‌فرض ۷ دست؛ از تنظیمات قابل تغییر است). برنده هر دست ۱ امتیاز می‌گیرد و در پاپ‌آپی ۵ ثانیه‌ای نمایش داده می‌شود؛ سپس دست بعدی شروع می‌شود. پس از پایان همه دست‌ها، بازیکنی که بیشترین برد را داشته در یک پاپ‌آپ طلایی «شاه تیر» اعلام می‌شود و میزبان می‌تواند با دکمه «بازی مجدد» از ابتدا شروع کند.</p>
           <h3>زمان نوبت</h3>
           <p>هر بازیکن ۱۵ ثانیه فرصت دارد. اگر حرکتی انجام ندهد، نوبت به بازیکن زنده بعدی منتقل می‌شود.</p>
           <h3>اتصال به شبکه</h3>
@@ -168,6 +183,9 @@
       </aside>
 
       <div class="game-table-wrap">
+        <!-- Ammo reveal banner (stage 7): shows the new magazine's
+             composition for ~3 seconds after every reload -->
+        <div id="ammo-reveal" class="ammo-reveal hidden" aria-live="polite"></div>
         <div class="game-table" id="game-table">
           <!-- Revolver icon in the middle: aims at the target/turn seat,
                recoils when a shot is fired (see game.js + game.css) -->
@@ -203,11 +221,26 @@
 
       <div id="winner-overlay" class="winner-overlay hidden">
         <div class="winner-box">
-          <div class="winner-title">پایان مسابقه</div>
+          <div class="winner-title" id="winner-title">پایان دست</div>
           <div class="winner-name" id="winner-name">—</div>
+          <div class="winner-countdown" id="winner-countdown"></div>
           <div class="form-actions">
-            <button type="button" class="btn btn-primary" id="btn-next-match">مسابقه بعدی</button>
+            <button type="button" class="btn btn-primary" id="btn-next-match">دست بعدی</button>
             <button type="button" class="btn" id="btn-winner-menu">بازگشت به منو</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Golden king popup (stage 7): the شاه‌تیر after all rounds -->
+      <div id="king-overlay" class="winner-overlay king-overlay hidden">
+        <div class="winner-box king-box">
+          <div class="king-crown">👑</div>
+          <div class="winner-title">شاه تیر!</div>
+          <div class="winner-name" id="king-name">—</div>
+          <ul id="king-table" class="king-table"></ul>
+          <div class="form-actions">
+            <button type="button" class="btn btn-primary" id="btn-king-restart">بازی مجدد</button>
+            <button type="button" class="btn" id="btn-king-menu">بازگشت به منو</button>
           </div>
         </div>
       </div>
@@ -229,8 +262,9 @@
         <h2 class="panel-title">ساخت سرور</h2>
         <form id="create-server-form" class="settings-form">
           <div class="form-row">
-            <label for="host-name">نام شما</label>
-            <input type="text" id="host-name" maxlength="20" placeholder="مثلاً مهدی">
+            <label for="host-name">آیدی شما</label>
+            <select id="host-name"></select>
+            <span class="hint">آیدی‌ها از تنظیمات → مدیریت آیدی ساخته می‌شوند</span>
           </div>
           <div class="form-row">
             <label for="server-name">نام اتاق</label>
@@ -262,8 +296,9 @@
         <h2 class="panel-title">پیوستن به سرور</h2>
         <form id="join-form" class="settings-form">
           <div class="form-row">
-            <label for="join-name">نام بازیکن</label>
-            <input type="text" id="join-name" maxlength="20" placeholder="نام شما در بازی">
+            <label for="join-name">آیدی شما</label>
+            <select id="join-name"></select>
+            <span class="hint">آیدی‌ها از تنظیمات → مدیریت آیدی ساخته می‌شوند</span>
           </div>
           <div class="form-row">
             <label for="join-ip">IP میزبان</label>
@@ -306,8 +341,9 @@
         </p>
         <form id="test-room-form" class="settings-form">
           <div class="form-row">
-            <label for="test-name">نام شما</label>
-            <input type="text" id="test-name" maxlength="20" placeholder="مثلاً مهدی">
+            <label for="test-name">آیدی شما</label>
+            <select id="test-name"></select>
+            <span class="hint">آیدی‌ها از تنظیمات → مدیریت آیدی ساخته می‌شوند</span>
           </div>
           <div class="form-row">
             <label for="test-bot-count">تعداد ربات‌ها</label>
@@ -339,6 +375,36 @@
         </ul>
         <div class="form-actions">
           <button type="button" class="btn btn-danger" id="btn-history-clear">پاک کردن تاریخچه</button>
+          <button type="button" class="btn" data-nav="main-menu">بازگشت</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ SCOREBOARD (stage 7) ============ -->
+    <section id="page-scoreboard" class="page" data-page="scoreboard">
+      <div class="panel">
+        <h2 class="panel-title">جدول امتیازات</h2>
+        <p class="placeholder-note">
+          برنده هر دست ۱ امتیاز برد می‌گیرد و بقیه ۱ باخت ثبت می‌کنند.
+          تغییر نام آیدی از بخش تنظیمات، امتیازات را به آیدی جدید منتقل می‌کند.
+        </p>
+        <div class="scoreboard-wrap">
+          <table class="scoreboard" id="scoreboard-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>آیدی بازیکن</th>
+                <th>برد</th>
+                <th>باخت</th>
+              </tr>
+            </thead>
+            <tbody id="scoreboard-body">
+              <tr><td colspan="4" class="player-none">هنوز امتیازی ثبت نشده است.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn btn-danger" id="btn-scoreboard-reset">صفر کردن امتیازها</button>
           <button type="button" class="btn" data-nav="main-menu">بازگشت</button>
         </div>
       </div>
