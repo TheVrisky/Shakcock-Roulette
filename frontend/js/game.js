@@ -66,7 +66,7 @@ const Game = (function () {
 
   async function startTestRoom(ev) {
     ev.preventDefault();
-    const name = ("#test-name" && $("#test-name").value || "").trim();
+    const name = ($("#test-name").value || "").trim();
     const botCount = parseInt($("#test-bot-count").value, 10);
     if (!name) { showTestRoomErrors(["نام شما خالی است"]); return; }
     const res = await callGame("start_test_room", name, botCount);
