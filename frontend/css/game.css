@@ -343,6 +343,53 @@
    specificity, later file) and the overlay would always be visible */
 .winner-overlay.hidden { display: none; }
 
+/* ---------- Exit mini-menu ---------- */
+/* Opens over the game table when "خروج از بازی" is clicked; small,
+   focused dialog with three choices. */
+.exit-menu-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 950; /* above the game, below toasts */
+  background: rgba(4, 4, 6, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.exit-menu-overlay.hidden { display: none; }
+
+.exit-menu-box {
+  background: var(--bg-panel);
+  border: 1px solid var(--amber);
+  border-radius: 8px;
+  padding: 22px 28px;
+  min-width: 260px;
+  max-width: 86vw;
+  text-align: center;
+  box-shadow: 0 0 26px rgba(255, 179, 71, 0.25),
+              0 8px 30px rgba(0, 0, 0, 0.6);
+  animation: exit-menu-in 140ms ease-out;
+}
+
+@keyframes exit-menu-in {
+  from { opacity: 0; transform: scale(0.94); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+.exit-menu-title {
+  color: var(--amber);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  margin-bottom: 16px;
+}
+
+.exit-menu-btn {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+}
+
 .winner-box {
   background: var(--bg-panel);
   border: 1px solid var(--amber);
