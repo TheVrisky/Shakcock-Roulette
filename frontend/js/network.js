@@ -154,9 +154,9 @@ const Network = (function () {
    * ------------------------------------------------------------------ */
   async function createServer(ev) {
     ev.preventDefault();
-    const name = ("#host-name" && $("#host-name").value || "").trim();
+    const name = ($("#host-name").value || "").trim();
     if (!name) { showErrors("#create-server-errors", ["نام شما خالی است"]); return; }
-    const room = ("#server-name" && $("#server-name").value || "").trim();
+    const room = ($("#server-name").value || "").trim();
     const res = await callApi("host_create_server", name, room);
     if (!res) return;
     if (!res.ok) {
