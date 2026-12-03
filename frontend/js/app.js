@@ -32,8 +32,7 @@
     const form = document.getElementById("settings-form");
     if (!form || !settings) return;
     form.elements.initial_hearts.value = settings.initial_hearts;
-    form.elements.magazine_min.value = settings.magazine_min;
-    form.elements.magazine_max.value = settings.magazine_max;
+    form.elements.rounds_per_game.value = settings.rounds_per_game;
     form.elements.turn_time.value = settings.turn_time;
     form.elements.reconnect_time.value = settings.reconnect_time;
     form.elements.restart_countdown.value = settings.restart_countdown;
@@ -48,8 +47,7 @@
     const form = document.getElementById("settings-form");
     return {
       initial_hearts: parseInt(form.elements.initial_hearts.value, 10),
-      magazine_min: parseInt(form.elements.magazine_min.value, 10),
-      magazine_max: parseInt(form.elements.magazine_max.value, 10),
+      rounds_per_game: parseInt(form.elements.rounds_per_game.value, 10),
       turn_time: parseInt(form.elements.turn_time.value, 10),
       reconnect_time: parseInt(form.elements.reconnect_time.value, 10),
       restart_countdown: parseInt(form.elements.restart_countdown.value, 10),
@@ -122,6 +120,194 @@
         UI.toast("ذخیره تنظیمات ناموفق بود", "error");
       }
     });
+  }
+
+  /* ------------------------------------------------------------------
+   * Player-ID dropdowns (stage 7): join/create-server/test-room pick an
+   * existing ID; renames happen only in the settings ID manager.
+   * ------------------------------------------------------------------ */
+  function fillIdSelect(select, names) {
+    if (!select) return;
+    select.innerHTML = "";
+    for (const name of names || []) {
+      const option = document.createElement("option");
+      option.value = name;
+      option.textContent = name;
+      select.appendChild(option);
+    }
+  }
+
+  async function refreshIdSelects() {
+    if (!bridgeReady()) return;
+    try {
+      const res = await window.pywebview.api.list_player_ids();
+      if (!res || !res.ok) return;
+      for (const id of ["test-name", "host-name", "join-name"]) {
+        fillIdSelect(document.getElementById(id), res.names);
+      }
+    } catch (err) { /* keep current options */ }
+  }
+
+  /* ------------------------------------------------------------------
+   * Player-ID manager (settings page, stage 7)
+   * ------------------------------------------------------------------ */
+  function showIdErrors(errors) {
+    const box = document.getElementById("id-errors");
+    if (!box) return;
+    if (errors) {
+      box.textContent = errors;
+      box.classList.remove("hidden");
+    } else {
+      box.classList.add("hidden");
+    }
+  }
+
+  function renderIdList(players) {
+    const list = document.getElementById("id-list");
+    if (!list) return;
+    list.innerHTML = "";
+    const names = Object.keys(players || {}).sort();
+    if (!names.length) {
+      const li = document.createElement("li");
+      li.className = "player-item player-none";
+      li.textContent = "هنوز آیدی‌ای ثبت نشده است.";
+      list.appendChild(li);
+      return;
+    }
+    for (const name of names) {
+      const li = document.createElement("li");
+      li.className = "player-item id-item";
+      const label = document.createElement("span");
+      const stats = players[name];
+      label.textContent = name + " (" + stats.wins + " برد / " +
+        stats.losses + " باخت)";
+      const actions = document.createElement("span");
+      actions.className = "id-actions";
+
+      const renameBtn = document.createElement("button");
+      renameBtn.type = "button";
+      renameBtn.className = "btn btn-small";
+      renameBtn.textContent = "تغییر نام";
+      renameBtn.addEventListener("click", async () => {
+        const newName = prompt("نام جدید برای «" + name + "»:", name);
+        if (!newName || newName.trim() === name) return;
+        const res = await callBridge("player_id_rename", name, newName.trim());
+        handleIdResult(res);
+      });
+
+      const removeBtn = document.createElement("button");
+      removeBtn.type = "button";
+      removeBtn.className = "btn btn-danger btn-small";
+      removeBtn.textContent = "حذف";
+      removeBtn.addEventListener("click", async () => {
+        if (!confirm("آیدی «" + name + "» و آمارش حذف شود؟")) return;
+        const res = await callBridge("player_id_remove", name);
+        handleIdResult(res);
+      });
+
+      actions.appendChild(renameBtn);
+      actions.appendChild(removeBtn);
+      li.appendChild(label);
+      li.appendChild(actions);
+      list.appendChild(li);
+    }
+  }
+
+  async function callBridge(method, ...args) {
+    if (!bridgeReady()) return null;
+    try {
+      return await window.pywebview.api[method](...args);
+    } catch (err) {
+      return { ok: false, error: String(err) };
+    }
+  }
+
+  function handleIdResult(res) {
+    if (!res) return;
+    if (res.ok) {
+      showIdErrors(null);
+      renderIdList(res.scores.players);
+      refreshIdSelects();
+      UI.toast("انجام شد");
+    } else {
+      showIdErrors(res.error || "عملیات ناموفق بود");
+    }
+  }
+
+  async function loadIdManager() {
+    const res = await callBridge("get_scoreboard");
+    if (res && res.ok) renderIdList(res.scores.players);
+  }
+
+  function bindIdManager() {
+    const form = document.getElementById("id-add-form");
+    if (!form) return;
+    form.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const input = document.getElementById("id-new-name");
+      const name = (input.value || "").trim();
+      if (!name) { showIdErrors("نام آیدی خالی است"); return; }
+      const res = await callBridge("player_id_add", name);
+      if (res && res.ok) input.value = "";
+      handleIdResult(res);
+    });
+    document.querySelector('[data-nav="settings"]')
+      .addEventListener("click", loadIdManager);
+  }
+
+  /* ------------------------------------------------------------------
+   * Scoreboard page (stage 7)
+   * ------------------------------------------------------------------ */
+  function renderScoreboard(players) {
+    const body = document.getElementById("scoreboard-body");
+    if (!body) return;
+    body.innerHTML = "";
+    const rows = Object.entries(players || {})
+      .map(([name, s]) => ({ name, wins: s.wins || 0, losses: s.losses || 0 }))
+      .sort((a, b) => b.wins - a.wins || a.losses - b.losses ||
+                       a.name.localeCompare(b.name, "fa"));
+    if (!rows.length) {
+      const tr = document.createElement("tr");
+      tr.innerHTML = '<td colspan="4" class="player-none">هنوز امتیازی ثبت نشده است.</td>';
+      body.appendChild(tr);
+      return;
+    }
+    rows.forEach((row, i) => {
+      const tr = document.createElement("tr");
+      if (i === 0 && row.wins > 0) tr.classList.add("king-row");
+      const cells = [
+        String(i + 1),
+        (i === 0 && row.wins > 0 ? "👑 " : "") + row.name,
+        String(row.wins),
+        String(row.losses),
+      ];
+      for (const text of cells) {
+        const td = document.createElement("td");
+        td.textContent = text;
+        tr.appendChild(td);
+      }
+      body.appendChild(tr);
+    });
+  }
+
+  async function loadScoreboard() {
+    const res = await callBridge("get_scoreboard");
+    if (res && res.ok) renderScoreboard(res.scores.players);
+  }
+
+  function bindScoreboardPage() {
+    const btn = document.getElementById("btn-scoreboard-reset");
+    if (!btn) return;
+    btn.addEventListener("click", async () => {
+      if (!confirm("همه امتیازها صفر شوند؟ (آیدی‌ها حفظ می‌شوند)")) return;
+      const res = await callBridge("reset_scores");
+      if (res && res.ok) {
+        renderScoreboard(res.players ? res.players : (res.scores ? res.scores.players : {}));
+        UI.toast("امتیازها صفر شد");
+      }
+    });
+    document.querySelector('[data-nav="scoreboard"]')
+      .addEventListener("click", loadScoreboard);
   }
 
   /* ------------------------------------------------------------------
@@ -317,6 +503,9 @@
     bindSettingsForm();
     bindHistoryPage();
     bindBlacklistPage();
+    bindIdManager();
+    bindScoreboardPage();
+    refreshIdSelects();
     initSettings();
     initAbout();
     if (window.SFX) SFX.init();
@@ -329,4 +518,8 @@
   } else {
     init();
   }
+
+  /* small public surface for the other modules (network.js refreshes
+     the ID dropdowns when a menu page opens) */
+  window.App = { refreshIdSelects, loadScoreboard, loadIdManager };
 })();

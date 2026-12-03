@@ -17,6 +17,7 @@ from core.event_manager import EventManager
 from core.game_state import GamePhase
 from core.match_manager import MatchError, MatchManager
 from storage import history as history_store
+from storage import scores as scores_store
 from storage import settings as settings_store
 
 
@@ -32,6 +33,7 @@ class GameController:
         self.match = None  # MatchManager once a match starts
         self.mode = "local"  # "local" | "test" | "network" (set by the owner)
         self._recorded = False  # stage 5: one history entry per finished match
+        self._scored_round = 0  # stage 7: last round already added to the scoreboard
 
     # ------------------------------------------------------------------
     # Internal helpers
@@ -70,24 +72,38 @@ class GameController:
         return self.match
 
     def _maybe_record_match(self):
-        """Stage 5: write exactly one history entry per finished match.
+        """Stage 5: write exactly one history entry per finished round.
+        Stage 7: also move the persistent win/loss scoreboard.
 
         Local, test-room and network matches all run through this
-        controller, so every finished match is recorded the same way.
-        History problems must never break gameplay.
+        controller, so every finished round is recorded the same way.
+        Storage problems must never break gameplay.
         """
-        if self._recorded or self.match is None:
+        if self.match is None:
             return
         state = self.match.state
-        if state.phase is not GamePhase.MATCH_ENDED or not state.winner_seat:
+        ended = state.phase in (GamePhase.MATCH_ENDED, GamePhase.GAME_ENDED)
+        if not ended or not state.winner_seat:
             return
-        self._recorded = True  # first FINISHED observation wins
-        try:
-            names = [state.players[s].name for s in state.seat_order()]
-            winner = state.players[state.winner_seat].name
-            history_store.record(names, winner=winner, mode=self.mode)
-        except Exception:  # pragma: no cover - defensive
-            pass
+        if not self._recorded:
+            self._recorded = True  # first FINISHED observation wins
+            try:
+                names = [state.players[s].name for s in state.seat_order()]
+                winner = state.players[state.winner_seat].name
+                history_store.record(names, winner=winner, mode=self.mode)
+            except Exception:  # pragma: no cover - defensive
+                pass
+        if state.round_number > self._scored_round:
+            self._scored_round = state.round_number
+            try:
+                winner = state.players[state.winner_seat].name
+                losers = [
+                    state.players[s].name for s in state.seat_order()
+                    if s != state.winner_seat
+                ]
+                scores_store.record_round_result(winner, losers)
+            except Exception:  # pragma: no cover - defensive
+                pass
 
     # ------------------------------------------------------------------
     # Lifecycle (mirrors the future client-side API)
@@ -99,7 +115,8 @@ class GameController:
                 settings = settings_store.load_settings()
             self.match = MatchManager(settings=settings, rng=self.rng, events=self.events)
             self.match.start_match(names)
-            self._recorded = False  # new match, allow a fresh record
+            self._recorded = False  # new game, allow a fresh record
+            self._scored_round = 0  # new game: round 1 is scoreable again
             return self._ok()
         except (MatchError, ValueError) as exc:
             self.match = None

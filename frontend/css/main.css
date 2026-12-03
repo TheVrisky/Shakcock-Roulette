@@ -264,3 +264,37 @@ body.no-animations *::after {
 @media (max-width: 560px) {
   .menu-grid { grid-template-columns: 1fr; }
 }
+
+/* ---------- Stage 7: player-ID manager (settings) ---------- */
+.id-manager .form-row { align-items: center; }
+.id-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.id-actions { display: flex; gap: 6px; }
+
+/* ---------- Stage 7: scoreboard table ---------- */
+.scoreboard-wrap { overflow-x: auto; }
+.scoreboard {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.scoreboard th, .scoreboard td {
+  padding: 8px 10px;
+  text-align: center;
+  border-bottom: 1px solid var(--border);
+}
+.scoreboard th {
+  color: var(--amber);
+  font-weight: 700;
+  background: var(--bg-panel-alt);
+}
+.scoreboard td:nth-child(2) { text-align: right; }
+.scoreboard tr.king-row td {
+  color: var(--yellow);
+  background: rgba(255, 214, 51, 0.06);
+  font-weight: 700;
+}

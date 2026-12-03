@@ -31,8 +31,8 @@ from network.server import GameServer
 def make_server(host_name="میزبان", settings=None):
     server = GameServer(
         host_name=host_name, host="127.0.0.1", port=0,
-        settings=settings or {"initial_hearts": 3, "magazine_min": 4,
-                              "magazine_max": 8},
+        settings=settings or {"initial_hearts": 3, "magazine_min": 8,
+                              "magazine_max": 15},
     )
     server.start()
     return server
@@ -186,8 +186,8 @@ def test_host_start_match_broadcasts_playing_state():
 
 
 def test_wire_state_never_leaks_magazine():
-    server = make_server(settings={"initial_hearts": 2, "magazine_min": 4,
-                                   "magazine_max": 8})
+    server = make_server(settings={"initial_hearts": 2, "magazine_min": 8,
+                                   "magazine_max": 15})
     client = join(server, "الف")
     try:
         server.start_match()
@@ -306,8 +306,8 @@ def test_disconnected_player_turn_is_auto_skipped():
 
 
 def test_match_to_winner_and_next_match_over_network():
-    server = make_server(settings={"initial_hearts": 1, "magazine_min": 2,
-                                   "magazine_max": 2})
+    server = make_server(settings={"initial_hearts": 1, "magazine_min": 8,
+                                   "magazine_max": 8})
     client = join(server, "الف")
     try:
         server.start_match()

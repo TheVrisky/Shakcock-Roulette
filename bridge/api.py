@@ -21,6 +21,7 @@ from network.discovery import DiscoveryAnnouncer, DiscoveryListener
 from network.server import GameServer
 from storage import blacklist as blacklist_store
 from storage import history as history_store
+from storage import scores as scores_store
 from storage import settings as settings_store
 
 
@@ -257,6 +258,42 @@ class ShakcockApi:
         except Exception as exc:  # pragma: no cover - defensive
             return {"ok": False, "error": str(exc), "blacklist": []}
         return {"ok": True, "blacklist": entries}
+
+    # ------------------------------------------------------------------
+    # Scoreboard + player-ID management (stage 7)
+    # ------------------------------------------------------------------
+    def get_scoreboard(self):
+        try:
+            return {"ok": True, "scores": scores_store.load_scores()}
+        except Exception as exc:  # pragma: no cover - defensive
+            return {"ok": False, "error": str(exc), "scores": {"players": {}}}
+
+    def player_id_add(self, name):
+        scores, error = scores_store.add_player(name)
+        return {"ok": error is None, "error": error, "scores": scores}
+
+    def player_id_rename(self, old_name, new_name):
+        scores, error = scores_store.rename_player(old_name, new_name)
+        return {"ok": error is None, "error": error, "scores": scores}
+
+    def player_id_remove(self, name):
+        scores, error = scores_store.remove_player(name)
+        return {"ok": error is None, "error": error, "scores": scores}
+
+    def reset_scores(self):
+        """Zero all win/loss stats (IDs are kept)."""
+        try:
+            data = scores_store.reset_scores()
+            return {"ok": True, "players": data["players"]}
+        except Exception as exc:  # pragma: no cover - defensive
+            return {"ok": False, "error": str(exc)}
+
+    def list_player_ids(self):
+        """IDs for the join/create-server/test-room dropdowns."""
+        try:
+            return {"ok": True, "names": scores_store.player_names()}
+        except Exception as exc:  # pragma: no cover - defensive
+            return {"ok": False, "error": str(exc), "names": []}
 
     # ------------------------------------------------------------------
     # Lobby + status (works for every role)

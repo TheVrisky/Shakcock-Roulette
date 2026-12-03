@@ -19,8 +19,8 @@ from storage import settings as settings_store
 def test_default_settings_match_design_doc():
     s = config.DEFAULT_SETTINGS
     assert s["initial_hearts"] == 5
-    assert s["magazine_min"] == 4
-    assert s["magazine_max"] == 8
+    assert s["magazine_min"] == 8
+    assert s["magazine_max"] == 15
     assert s["turn_time"] == 15
     assert s["reconnect_time"] == 15
     assert s["restart_countdown"] == 5
@@ -29,8 +29,8 @@ def test_default_settings_match_design_doc():
 def test_validate_settings_accepts_valid_values():
     clean, errors = config.validate_settings({
         "initial_hearts": 3,
-        "magazine_min": 2,
-        "magazine_max": 10,
+        "magazine_min": 8,
+        "magazine_max": 15,
         "turn_time": 30,
         "reconnect_time": 20,
         "restart_countdown": 10,
@@ -38,8 +38,8 @@ def test_validate_settings_accepts_valid_values():
     })
     assert errors == []
     assert clean["initial_hearts"] == 3
-    assert clean["magazine_min"] == 2
-    assert clean["magazine_max"] == 10
+    assert clean["magazine_min"] == 8
+    assert clean["magazine_max"] == 15
     assert clean["turn_time"] == 30
     assert clean["sfx_enabled"] is False
 
@@ -64,10 +64,18 @@ def test_validate_settings_partial_update_missing_keys_ok():
     assert clean["initial_hearts"] == 5  # default kept
 
 
-def test_validate_settings_swaps_inverted_magazine_bounds():
-    clean, errors = config.validate_settings({"magazine_min": 8, "magazine_max": 4})
+def test_validate_settings_magazine_bounds_are_fixed_rules():
+    # stage 7: magazine bounds are engine rules (8..15), not user-tunable
+    clean, errors = config.validate_settings({"magazine_min": 4, "magazine_max": 20})
     assert any("magazine_min" in e for e in errors)
+    assert clean["magazine_min"] == config.DEFAULT_SETTINGS["magazine_min"]
+    assert 8 <= clean["magazine_max"] <= 15
     assert clean["magazine_min"] <= clean["magazine_max"]
+    clean2, errors2 = config.validate_settings({"rounds_per_game": 0})
+    assert any("rounds_per_game" in e for e in errors2)
+    clean3, errors3 = config.validate_settings({"rounds_per_game": 12})
+    assert errors3 == []
+    assert clean3["rounds_per_game"] == 12
 
 
 def test_validate_settings_sound_and_graphics_keys():

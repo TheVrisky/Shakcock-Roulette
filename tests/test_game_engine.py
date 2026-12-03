@@ -259,7 +259,7 @@ def test_winner_declared_when_one_alive():
     assert mm.state.winner_seat in (1, 2)
     assert mm.state.get_player(mm.state.winner_seat).is_alive
     texts = [e.text for e in mm.events.history]
-    assert any("برنده مسابقه شد" in t for t in texts)
+    assert any("برنده" in t for t in texts)
 
 
 def test_public_state_never_leaks_magazine_contents():
