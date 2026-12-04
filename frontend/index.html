@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="css/main.css">
   <link rel="stylesheet" href="css/components.css">
   <link rel="stylesheet" href="css/game.css">
+  <link rel="stylesheet" href="css/items.css">
 </head>
 <body>
   <div class="scanlines" aria-hidden="true"></div>
@@ -28,6 +29,8 @@
         <button class="menu-btn accent-cyan" data-nav="test-room">حالت یک نفره (با ربات‌ها)</button>
         <button class="menu-btn accent-blue" data-nav="create-server">ساخت سرور</button>
         <button class="menu-btn accent-violet" data-nav="join-server">پیوستن به سرور</button>
+        <button class="menu-btn accent-teal" data-nav="profiles">پروفایل و آمار</button>
+        <button class="menu-btn accent-gold" data-nav="leaderboard">جدول رده‌بندی</button>
         <button class="menu-btn accent-gold" data-nav="history">تاریخچه مسابقات</button>
         <button class="menu-btn accent-red" data-nav="blacklist">بلک‌لیست</button>
         <button class="menu-btn accent-silver" data-nav="settings">تنظیمات</button>
@@ -74,6 +77,33 @@
             <input type="number" id="set-restart-countdown" name="restart_countdown" min="3" max="30">
             <span class="hint">پیش‌فرض: ۵</span>
           </div>
+          <h3 class="settings-section">آیتم‌ها</h3>
+          <div class="form-row">
+            <label for="set-starting-items">تعداد آیتم اولیه هر بازیکن</label>
+            <input type="number" id="set-starting-items" name="starting_items" min="0" max="5">
+            <span class="hint">پیش‌فرض: ۲</span>
+          </div>
+          <div class="form-row">
+            <label for="set-max-inventory">ظرفیت انبار آیتم</label>
+            <input type="number" id="set-max-inventory" name="max_inventory" min="1" max="12">
+            <span class="hint">پیش‌فرض: ۸ اسلات</span>
+          </div>
+          <div class="form-row">
+            <label for="set-shop-choices">تعداد پیشنهادهای فروشگاه</label>
+            <input type="number" id="set-shop-choices" name="shop_choices" min="2" max="6">
+            <span class="hint">پیش‌فرض: ۳ آیتم</span>
+          </div>
+          <h3 class="settings-section">جان و بازگشت</h3>
+          <div class="form-row">
+            <label for="set-starting-lives">جان‌های اضافه هر بازیکن (۰ = غیرفعال)</label>
+            <input type="number" id="set-starting-lives" name="starting_lives" min="0" max="5">
+            <span class="hint">پیش‌فرض: ۰</span>
+          </div>
+          <div class="form-row">
+            <label for="set-revive-hearts">قلب هنگام بازگشت</label>
+            <input type="number" id="set-revive-hearts" name="revive_hearts" min="1" max="20">
+            <span class="hint">پیش‌فرض: ۲</span>
+          </div>
           <h3 class="settings-section">صدا</h3>
           <div class="form-row">
             <label for="set-sfx">افکت‌های صوتی</label>
@@ -83,6 +113,15 @@
             <label for="set-sfx-volume">صدای افکت‌ها (٪)</label>
             <input type="range" id="set-sfx-volume" name="sfx_volume" min="0" max="100" step="5" value="70">
             <span class="hint" id="sfx-volume-hint">۷۰٪</span>
+          </div>
+          <div class="form-row">
+            <label for="set-music">موسیقی پس‌زمینه</label>
+            <input type="checkbox" id="set-music" name="music_enabled">
+          </div>
+          <div class="form-row">
+            <label for="set-music-volume">صدای موسیقی (٪)</label>
+            <input type="range" id="set-music-volume" name="music_volume" min="0" max="100" step="5" value="35">
+            <span class="hint" id="music-volume-hint">۳۵٪</span>
           </div>
           <h3 class="settings-section">گرافیک</h3>
           <div class="form-row">
@@ -116,10 +155,104 @@
           <p>در نوبت شما، با بردن موس روی جایگاه بازیکنان زنده، جایگاه مورد نظر زرد می‌شود. <b>کلیک اول</b> بازیکن را به‌عنوان هدف انتخاب می‌کند و <b>کلیک دوم</b> روی همان بازیکن شلیک را انجام می‌دهد. با انتخاب بازیکن دیگر، هدف قبلی لغو می‌شود.</p>
           <h3>خشاب و مهمات</h3>
           <p>خشاب بین ۴ تا ۸ فشند دارد؛ ترکیبی از فشنگ واقعی (Live) و مشقی (Blank). ترتیب فشنگ‌ها مخفی است. فشنگ واقعی یک قلب از هدف می‌کاهد؛ فشنگ مشقی بی‌اثر است و نوبت به بازیکن بعدی منتقل می‌شود.</p>
+          <h3>آیتم‌ها</h3>
+          <p>هر بازیکن یک انبار آیتم دارد. با کلیک روی آیتم در نوار پایین میز، آن را مصرف می‌کنید؛ استفاده از آیتم نوبت را رد نمی‌کند. آیتم‌ها از فروشگاه بین دست‌ها هم به دست می‌آیند.</p>
+          <ul class="help-items">
+            <li><b>لوپ:</b> نوبت را پس از شلیک بعدی به شما برمی‌گرداند.</li>
+            <li><b>ذره‌بین:</b> دو پوکه بعدی را فقط به شما نشان می‌دهد.</li>
+            <li><b>بیر:</b> پوکه فعلی را بدون شلیک بیرون می‌اندازد.</li>
+            <li><b>سیگار سلامتی:</b> یک قلب بازمی‌گرداند.</li>
+            <li><b>چاقو:</b> لوله را می‌بُرد؛ شلیک بعدی ۲ آسیب می‌زند.</li>
+            <li><b>قرص:</b> ۵۰٪ دو قلب درمان، ۵۰٪ یک قلب آسیب.</li>
+          </ul>
+          <h3>پروفایل و آمار</h3>
+          <p>در صفحهٔ «پروفایل و آمار» می‌توانید چند پروفایل محلی بسازید، نام و آواتار هرکدام را انتخاب کنید و آمار مسابقات خود را ببینید. همهٔ این داده‌ها فقط روی همین دستگاه و بدون اینترنت یا حساب کاربری ذخیره می‌شوند. آواتارها تزئینی‌اند و روی میز بازی نمایش داده می‌شوند؛ آواتار پروفایل فعال هنگام پیوستن به سرور هم فرستاده می‌شود. پروفایل‌ها و آمار همچنان محلی‌اند و بین دستگاه‌های شبکه همگام نمی‌شوند.</p>
+          <h3>جان و بازگشت</h3>
+          <p>اگر در تنظیمات «جان‌های اضافه» بیشتر از صفر باشد، بازیکنی که قلبش به صفر برسد به‌جای حذف، یک جان مصرف می‌کند و با «قلب هنگام بازگشت» به بازی برمی‌گردد. فقط وقتی جان‌ها تمام شوند، بازیکن واقعاً حذف می‌شود. تعداد جان باقی‌مانده با نشان ✚ کنار قلب‌ها روی میز دیده می‌شود. با مقدار ۰ این ویژگی خاموش است و رفتار بازی مثل قبل است.</p>
+          <h3>رمز اتاق و تماشاگر</h3>
+          <p>میزبان می‌تواند هنگام ساخت سرور یک رمز اختیاری بگذارد؛ اتاق رمزدار فقط با رمز درست پذیرش می‌شود. تماشاگر Seat ندارد، تابلوی اعلانات و میز را می‌بیند اما نمی‌تواند شلیک کند، آیتم مصرف کند یا فروشگاه را کنترل کند. رمز روی شبکه محلی و بدون TLS منتقل می‌شود؛ این بازی برای شبکهٔ خانگی طراحی شده است، نه اینترنت.</p>
+          <h3>اتصال مجدد</h3>
+          <p>اگر اتصال شما وسط بازی قطع شود، جایگاهتان تا مهلت تنظیمات «اتصال مجدد» حفظ می‌شود و نوبت‌هایتان موقتاً رد می‌شوند. با بازگشت اتصال، به همان جایگاه برمی‌گردید. اگر مهلت تمام شود، جایگاه آزاد می‌شود.</p>
+          <h3>جدول رده‌بندی</h3>
+          <p>جدول رده‌بندی فقط پروفایل‌های همین دستگاه را بر اساس برد، نرخ برد و بهترین استریک مرتب می‌کند و هیچ داده‌ای به شبکه نمی‌فرستد.</p>
           <h3>زمان نوبت</h3>
           <p>هر بازیکن ۱۵ ثانیه فرصت دارد. اگر حرکتی انجام ندهد، نوبت به بازیکن زنده بعدی منتقل می‌شود.</p>
           <h3>اتصال به شبکه</h3>
           <p>میزبان سرور می‌سازد و بازیکنان از طریق جست‌وجوی خودکار در شبکه محلی (LAN) یا با وارد کردن دستی IP و پورت به اتاق می‌پیوندند. هیچ اتصال اینترنتی لازم نیست.</p>
+          <h3>صدا و موسیقی</h3>
+          <p>همه‌ی افکت‌های صوتی و موسیقی پس‌زمینه به‌صورت زنده با WebAudio ساخته می‌شوند؛ هیچ فایل صوتی یا اتصال اینترنتی در بازی وجود ندارد. می‌توانید افکت‌ها و موسیقی را جداگانه در تنظیمات خاموش کنید یا صدای هرکدام را تنظیم کنید. موسیقی تا اولین کلیک یا کلید شروع نمی‌شود (سیاست پخش خودکار مرورگر).</p>
+          <h3>انیمیشن‌ها</h3>
+          <p>جلوه‌های حرکتی مانند لرزش جایگاه هنگام شلیک، پالس درمان، ورود نرم کارت‌های فروشگاه و ظاهر شدن برنده کاملاً تزئینی‌اند و منطق بازی را تغییر نمی‌دهند. با خاموش‌کردن «انیمیشن‌ها» در تنظیمات یا فعال‌بودن حالت کاهش حرکت سیستم، همه‌ی این جلوه‌ها غیرفعال می‌شوند.</p>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn" data-nav="main-menu">بازگشت به منو</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ PROFILES (stage 9) ============ -->
+    <section id="page-profiles" class="page" data-page="profiles">
+      <div class="panel">
+        <h2 class="panel-title">پروفایل و آمار</h2>
+        <p class="placeholder-note">
+          پروفایل‌ها کاملاً محلی‌اند؛ آمار فقط روی همین دستگاه ذخیره می‌شود و
+          هیچ اطلاعاتی به اینترنت فرستاده نمی‌شود.
+        </p>
+
+        <div class="profile-toolbar">
+          <div class="form-row">
+            <label for="profile-select">پروفایل فعال</label>
+            <select id="profile-select"></select>
+          </div>
+          <div class="form-row">
+            <label for="profile-name">نام پروفایل</label>
+            <input type="text" id="profile-name" maxlength="20" placeholder="نام شما">
+          </div>
+        </div>
+
+        <h3 class="settings-section">آواتار</h3>
+        <div id="profile-avatar-grid" class="profile-avatar-grid"></div>
+
+        <div id="profile-errors" class="error-box hidden"></div>
+        <div class="form-actions profile-actions">
+          <button type="button" class="btn btn-primary" id="btn-profile-save">ذخیره تغییرات</button>
+          <button type="button" class="btn" id="btn-profile-new">پروفایل جدید</button>
+          <button type="button" class="btn btn-danger" id="btn-profile-delete">حذف پروفایل</button>
+          <button type="button" class="btn" data-nav="main-menu">بازگشت به منو</button>
+        </div>
+
+        <h3 class="settings-section">آمار من</h3>
+        <div id="profile-stats" class="profile-stats"></div>
+
+        <h3 class="settings-section">دستاوردها</h3>
+        <div id="profile-achievements" class="profile-achievements"></div>
+      </div>
+    </section>
+
+    <!-- ============ LEADERBOARD (stage 10) ============ -->
+    <section id="page-leaderboard" class="page" data-page="leaderboard">
+      <div class="panel">
+        <h2 class="panel-title">جدول رده‌بندی</h2>
+        <p class="placeholder-note">
+          رده‌بندی فقط بر اساس پروفایل‌های همین دستگاه است و هیچ داده‌ای به
+          اینترنت یا سرور دیگری فرستاده نمی‌شود.
+        </p>
+        <div class="leaderboard-wrap">
+          <table class="leaderboard-table">
+            <thead>
+              <tr>
+                <th>رتبه</th>
+                <th>بازیکن</th>
+                <th>مسابقات</th>
+                <th>بردها</th>
+                <th>نرخ برد</th>
+                <th>بهترین استریک</th>
+              </tr>
+            </thead>
+            <tbody id="leaderboard-body">
+              <tr><td colspan="6" class="player-none">هنوز آماری ثبت نشده است</td></tr>
+            </tbody>
+          </table>
         </div>
         <div class="form-actions">
           <button type="button" class="btn" data-nav="main-menu">بازگشت به منو</button>
@@ -148,6 +281,9 @@
     <section id="page-game" class="page page-game" data-page="game">
       <!-- Exit button: fixed at top-left (design requirement) -->
       <button type="button" class="btn btn-danger game-exit" id="btn-leave-game">خروج از بازی</button>
+
+      <!-- Stage 10: read-only viewer badge -->
+      <div id="spectator-badge" class="spectator-badge hidden">👁 تماشاگر — فقط مشاهده</div>
 
       <!-- Announcement board with burger menu: collapsed shows only the
            latest message, open shows the full history -->
@@ -201,14 +337,49 @@
         </div>
       </div>
 
+      <!-- Private information (magnifier): never broadcast in network play -->
+      <div id="private-info" class="private-info hidden" aria-live="polite"></div>
+
+      <!-- Current player's inventory (stage 7) -->
+      <div id="inventory-panel" class="inventory-panel hidden">
+        <div class="inventory-head">
+          <span class="inventory-title" id="inventory-title">کیف آیتم</span>
+          <span class="inventory-hint" id="inventory-hint"></span>
+        </div>
+        <div id="inventory-slots" class="inventory-slots"></div>
+      </div>
+
       <div id="winner-overlay" class="winner-overlay hidden">
         <div class="winner-box">
           <div class="winner-title">پایان مسابقه</div>
           <div class="winner-name" id="winner-name">—</div>
           <div class="form-actions">
-            <button type="button" class="btn btn-primary" id="btn-next-match">مسابقه بعدی</button>
+            <button type="button" class="btn btn-primary" id="btn-open-shop">فروشگاه بین دست‌ها</button>
+            <button type="button" class="btn" id="btn-next-match">مسابقه بعدی</button>
             <button type="button" class="btn" id="btn-winner-menu">بازگشت به منو</button>
           </div>
+        </div>
+      </div>
+
+      <!-- Between-hand shop (stage 7) -->
+      <div id="shop-overlay" class="shop-overlay hidden">
+        <div class="shop-box">
+          <div class="shop-title">فروشگاه بین دست‌ها</div>
+          <div class="shop-subtitle" id="shop-subtitle">یک آیتم برای دست بعد انتخاب کنید.</div>
+          <div id="shop-players" class="shop-players"></div>
+          <div class="form-actions shop-actions">
+            <button type="button" class="btn btn-primary" id="btn-shop-finish" disabled>شروع مسابقه بعدی</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Stage 10: reconnect overlay while the client retries its seat -->
+      <div id="reconnect-overlay" class="reconnect-overlay hidden">
+        <div class="reconnect-box">
+          <div class="reconnect-title">اتصال قطع شد</div>
+          <div class="reconnect-text">در حال تلاش برای اتصال مجدد به همان جایگاه…</div>
+          <div class="reconnect-countdown" id="reconnect-count">۱۵</div>
+          <div class="reconnect-note">اگر اتصال برقرار نشود به منوی اصلی برمی‌گردید.</div>
         </div>
       </div>
 
@@ -236,6 +407,16 @@
             <label for="server-name">نام اتاق</label>
             <input type="text" id="server-name" maxlength="30" placeholder="پیش‌فرض: اتاق + نام شما">
           </div>
+          <div class="form-row">
+            <label for="host-password">رمز اتاق (اختیاری)</label>
+            <input type="password" id="host-password" maxlength="40" autocomplete="off" dir="ltr" placeholder="خالی = بدون رمز">
+            <span class="hint">خالی = بدون رمز — رمز فقط روی شبکه محلی منتقل می‌شود</span>
+          </div>
+          <div class="form-row">
+            <label for="host-spectators-enabled">اجازهٔ ورود تماشاگر</label>
+            <input type="checkbox" id="host-spectators-enabled" checked>
+            <span class="hint">تماشاگر Seat ندارد و فقط بازی را می‌بیند</span>
+          </div>
           <div id="create-server-errors" class="error-box hidden"></div>
           <div class="form-actions">
             <button type="submit" class="btn btn-primary" id="btn-create-server">ساخت سرور</button>
@@ -245,8 +426,11 @@
         <div id="host-lobby" class="lobby-box hidden">
           <div class="lobby-line">اتاق: <span id="host-room-name">—</span></div>
           <div class="lobby-line">پورت: <span id="host-port">—</span> — بازیکنان از طریق جست‌وجوی خودکار یا IP می‌پیوندند</div>
+          <div class="lobby-line" id="host-room-flags">—</div>
           <h3 class="lobby-subtitle">بازیکنان</h3>
           <ul id="host-player-list" class="player-list"></ul>
+          <h3 class="lobby-subtitle">تماشاگران (<span id="host-spectator-count">۰</span>)</h3>
+          <ul id="host-spectator-list" class="player-list"></ul>
           <div id="create-lobby-errors" class="error-box hidden"></div>
           <div class="form-actions">
             <button type="button" class="btn btn-primary" id="btn-host-start">شروع مسابقه</button>
@@ -273,9 +457,14 @@
             <label for="join-port">پورت</label>
             <input type="number" id="join-port" min="1024" max="65535" value="55440">
           </div>
+          <div class="form-row">
+            <label for="join-password">رمز اتاق (اختیاری)</label>
+            <input type="password" id="join-password" maxlength="40" autocomplete="off" dir="ltr" placeholder="خالی = اتاق بدون رمز">
+          </div>
           <div id="join-errors" class="error-box hidden"></div>
           <div class="form-actions">
             <button type="submit" class="btn btn-primary" id="btn-join-manual">اتصال دستی</button>
+            <button type="button" class="btn" id="btn-join-spectator">پیوستن به‌عنوان تماشاگر</button>
             <button type="button" class="btn" data-nav="main-menu">بازگشت</button>
           </div>
         </form>
@@ -286,8 +475,11 @@
         </div>
         <div id="join-lobby" class="lobby-box hidden">
           <div class="lobby-line">متصل به: <span id="client-room-name">—</span></div>
+          <div class="lobby-line" id="client-role-line">—</div>
           <h3 class="lobby-subtitle">بازیکنان</h3>
           <ul id="client-player-list" class="player-list"></ul>
+          <h3 class="lobby-subtitle">تماشاگران</h3>
+          <ul id="client-spectator-list" class="player-list"></ul>
           <div class="form-actions">
             <button type="button" class="btn btn-danger" id="btn-leave-lobby">خروج از لابی</button>
           </div>
@@ -375,6 +567,8 @@
 
   <script src="js/ui.js"></script>
   <script src="js/sfx.js"></script>
+  <script src="js/music.js"></script>
+  <script src="js/items.js"></script>
   <script src="js/app.js"></script>
   <script src="js/game.js"></script>
   <script src="js/network.js"></script>
