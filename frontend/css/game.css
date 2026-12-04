@@ -214,6 +214,12 @@
   user-select: none;
 }
 
+.seat-avatar {
+  font-size: 22px;
+  line-height: 1.1;
+  margin-bottom: 2px;
+}
+
 .seat-name {
   color: var(--white);
   font-size: 13px;
@@ -232,6 +238,14 @@
 }
 
 .seat-hearts .heart-lost { color: #3a2025; }
+
+.seat-lives {
+  margin-top: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--teal, #45d6b0);
+  direction: rtl;
+}
 
 .seat-tag {
   display: block;
@@ -272,6 +286,7 @@
   border-style: dashed;
 }
 .seat.dead .seat-name { color: var(--gray); text-decoration: line-through; }
+.seat.dead .seat-avatar { filter: grayscale(1); opacity: 0.5; }
 .seat.dead .seat-hearts { visibility: hidden; }
 
 /* Shot feedback */
@@ -289,6 +304,68 @@
   0%, 100% { transform: translateX(0); }
   25%      { transform: translateX(-4px); }
   75%      { transform: translateX(4px); }
+}
+
+/* ---------- Stage 11: advanced seat animations ---------- */
+/* generic shot shake (used by bot loop / future paths) */
+.seat.seat-hit .seat-card {
+  animation: seat-shake 320ms;
+}
+
+/* healing / revive: soft green flash + gentle pulse */
+.seat.seat-heal .seat-card {
+  border-color: var(--green);
+  box-shadow: 0 0 16px rgba(51, 255, 102, 0.7);
+  animation: seat-heal-pulse 700ms ease-out;
+}
+
+@keyframes seat-heal-pulse {
+  0%   { transform: scale(1); }
+  35%  { transform: scale(1.05); box-shadow: 0 0 22px rgba(51, 255, 102, 0.9); }
+  100% { transform: scale(1); }
+}
+
+/* death: brief fade-out overlay feel (the .dead class handles the rest) */
+.seat.seat-death .seat-card {
+  animation: seat-death 600ms ease-in forwards;
+}
+
+@keyframes seat-death {
+  0%   { opacity: 1; transform: scale(1); }
+  60%  { opacity: 0.4; transform: scale(0.96) rotate(-2deg); }
+  100% { opacity: 0.45; transform: scale(1); }
+}
+
+/* avatar fades in when a seat first appears */
+.seat-avatar {
+  animation: seat-avatar-in 260ms ease-out;
+}
+
+@keyframes seat-avatar-in {
+  from { opacity: 0; transform: scale(0.8); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+/* winner box pop */
+.winner-box,
+.winner-pop {
+  animation: winner-pop 320ms cubic-bezier(0.34, 1.4, 0.5, 1);
+}
+
+@keyframes winner-pop {
+  from { opacity: 0; transform: scale(0.85); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+/* reconnect overlay fade-in */
+.reconnect-box,
+.reconnect-in {
+  animation: reconnect-in 200ms ease-out;
+}
+
+@keyframes reconnect-in {
+  from { opacity: 0; transform: translateY(-8px); }
+  to   { opacity: 1; transform: translateY(0); }
 }
 
 /* ---------- Announcement board list ---------- */
@@ -474,4 +551,80 @@
   .announce-panel { max-width: none; }
   .table-gun { width: 84px; }
   .announce-list { max-height: 160px; }
+}
+
+/* ---------- Spectator read-only badge (stage 10) ---------- */
+.spectator-badge {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 800;
+  background: rgba(69, 214, 176, 0.12);
+  border: 1px solid var(--teal, #45d6b0);
+  color: var(--teal, #45d6b0);
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow: 0 0 12px rgba(69, 214, 176, 0.25);
+}
+
+.spectator-badge.hidden { display: none; }
+
+/* spectators must not get the clickable-seat affordance */
+.seat.read-only { cursor: default; }
+.seat.read-only.alive:hover .seat-card {
+  border-color: var(--border);
+  box-shadow: none;
+}
+
+/* ---------- Reconnect overlay (stage 10) ---------- */
+.reconnect-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 960;
+  background: rgba(4, 4, 6, 0.88);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.reconnect-overlay.hidden { display: none; }
+
+.reconnect-box {
+  background: var(--bg-panel);
+  border: 1px solid var(--amber);
+  border-radius: 8px;
+  padding: 24px 30px;
+  min-width: 280px;
+  max-width: 88vw;
+  text-align: center;
+  box-shadow: 0 0 28px rgba(255, 179, 71, 0.28),
+              0 8px 30px rgba(0, 0, 0, 0.6);
+}
+
+.reconnect-title {
+  color: var(--red);
+  font-size: 18px;
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+
+.reconnect-text {
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.reconnect-countdown {
+  color: var(--amber);
+  font-size: 34px;
+  font-weight: 700;
+  margin: 10px 0;
+  text-shadow: 0 0 14px rgba(255, 179, 71, 0.45);
+}
+
+.reconnect-note {
+  color: var(--gray);
+  font-size: 11px;
 }
