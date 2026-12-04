@@ -14,14 +14,18 @@ MAX_MESSAGE_BYTES = 64 * 1024
 # ----------------------------------------------------------------------
 # Client -> server
 # ----------------------------------------------------------------------
-CLIENT_HELLO = "HELLO"      # {"name": str}
+CLIENT_HELLO = "HELLO"      # {"name": str, "password": str|None,
+                            #  "role": "player"|"spectator",
+                            #  "resume_token": str|None, "avatar": str|None}
 CLIENT_ACTION = "ACTION"    # {"action": str, ...args} (seat comes from the connection)
 CLIENT_LEAVE = "LEAVE"      # {}
 
 # ----------------------------------------------------------------------
 # Server -> client
 # ----------------------------------------------------------------------
-SERVER_WELCOME = "WELCOME"  # {"seat": int, "lobby": {...}, "server": {...}}
+SERVER_WELCOME = "WELCOME"  # {"seat": int|None, "role": str,
+                            #  "lobby": {...}, "server": {...},
+                            #  "resume_token": str|None}
 SERVER_LOBBY = "LOBBY"      # {"lobby": {...}}
 SERVER_STATE = "STATE"      # {"state": <public game state>}   (broadcast)
 SERVER_RESULT = "RESULT"    # GameController-shaped response to the actor

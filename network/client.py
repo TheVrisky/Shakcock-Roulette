@@ -4,6 +4,10 @@ Requests are synchronous from the caller's perspective: `request()` sends
 an ACTION and waits for the server's RESULT, returning the same
 {"ok", "state"/"result"/"code"} shape the local GameController produces,
 so the frontend needs no special handling for network matches.
+
+Stage 10: the client keeps its role (player/spectator), optional room
+password, avatar and private resume token, and can reconnect to the same
+seat after a temporary network drop.
 """
 
 import socket
@@ -24,6 +28,8 @@ from network.protocol import (
     SERVER_WELCOME,
 )
 
+_UNSET = object()
+
 
 class ClientError(Exception):
     def __init__(self, code, message):
@@ -36,7 +42,8 @@ class GameClient:
     """One connected player. Callbacks (optional) fire on the recv thread."""
 
     def __init__(self, name, on_state=None, on_lobby=None,
-                 on_error=None, on_kicked=None, on_disconnected=None):
+                 on_error=None, on_kicked=None, on_disconnected=None,
+                 role="player", password=None, avatar=None):
         self.name = name
         self.on_state = on_state
         self.on_lobby = on_lobby
@@ -44,27 +51,57 @@ class GameClient:
         self.on_kicked = on_kicked
         self.on_disconnected = on_disconnected
         self.seat = None
+        self.role = role or "player"
         self.latest_state = None
         self.lobby = None
         self.server_info = None
+        self.password = password
+        self.avatar = avatar
+        self.resume_token = None
+        self.host = None
+        self.port = None
         self._sock = None
         self._lock = threading.Lock()
         self._result_event = threading.Event()
         self._last_result = None
         self._last_error = None
         self._running = False
+        self._suppress_disconnect = False
         self._recv_thread = None
 
+    @property
+    def is_connected(self):
+        return bool(self._running and self._sock is not None)
+
     # ------------------------------------------------------------------
-    def connect(self, host, port, timeout=5.0):
+    def connect(self, host, port, timeout=5.0, password=_UNSET, role=None,
+                resume_token=None, avatar=_UNSET):
         """Connect + HELLO + wait for WELCOME. Raises ClientError when the
         server rejects the join or the connection fails."""
+        self.host = str(host)
+        self.port = int(port)
+        if password is not _UNSET:
+            self.password = password
+        if role is not None:
+            self.role = role
+        if avatar is not _UNSET:
+            self.avatar = avatar
+        if resume_token is not None:
+            self.resume_token = resume_token
+        self._suppress_disconnect = False
+
         try:
-            self._sock = socket.create_connection((host, int(port)),
-                                                  timeout=timeout)
+            self._sock = socket.create_connection(
+                (self.host, self.port), timeout=timeout)
         except OSError as exc:
             raise ClientError("CONNECT_FAILED", str(exc)) from exc
-        self._send(CLIENT_HELLO, {"name": self.name})
+        self._send(CLIENT_HELLO, {
+            "name": self.name,
+            "password": self.password,
+            "role": self.role,
+            "resume_token": self.resume_token,
+            "avatar": self.avatar,
+        })
         self._sock.settimeout(timeout)
         buffer = MessageBuffer()
         while True:
@@ -81,19 +118,44 @@ class GameClient:
                 continue
             message = messages[0]
             if message["kind"] == SERVER_ERROR:
-                self._sock.close()
-                self._sock = None
+                self._close_socket()
                 raise ClientError(message.get("code", "REJECTED"),
                                   message.get("message", "rejected"))
             if message["kind"] == SERVER_WELCOME:
-                self.seat = message["seat"]
+                self.seat = message.get("seat")
+                self.role = message.get("role", self.role)
                 self.lobby = message["lobby"]
                 self.server_info = message["server"]
+                self.resume_token = message.get("resume_token") \
+                    or self.resume_token
                 self._start_recv(buffer, messages[1:])
-                return {"seat": self.seat, "lobby": self.lobby,
-                        "server": self.server_info}
+                return {"seat": self.seat, "role": self.role,
+                        "lobby": self.lobby, "server": self.server_info,
+                        "resume_token": self.resume_token}
             # anything else before WELCOME is a protocol violation
             raise ClientError("PROTOCOL", "unexpected first message")
+
+    def reconnect(self, timeout=5.0):
+        """Reconnect to the same seat using the stored resume token.
+
+        Raises ClientError with RESUME_INVALID / RESUME_EXPIRED /
+        ALREADY_CONNECTED when the server refuses the token.
+        """
+        token = self.resume_token
+        if not token:
+            raise ClientError("RESUME_INVALID", "no resume token available")
+        if not self.host or not self.port:
+            raise ClientError("CONNECT_FAILED", "no previous server address")
+        self._suppress_disconnect = True
+        try:
+            self.close()
+            return self.connect(
+                self.host, self.port, timeout=timeout,
+                password=self.password, role=self.role,
+                resume_token=token, avatar=self.avatar,
+            )
+        finally:
+            self._suppress_disconnect = False
 
     def _start_recv(self, buffer, pending):
         self._running = True
@@ -104,12 +166,22 @@ class GameClient:
 
     # ------------------------------------------------------------------
     def _recv_loop(self, buffer, pending):
-        self._sock.settimeout(0.5)
+        # Capture the socket once: close() may set self._sock to None from
+        # another thread while this loop is running.
+        sock = self._sock
+        if sock is None:
+            self._running = False
+            return
+        try:
+            sock.settimeout(0.5)
+        except OSError:  # closed between thread start and this line
+            self._running = False
+            return
         for message in pending:
             self._handle(message)
         while self._running:
             try:
-                chunk = self._sock.recv(4096)
+                chunk = sock.recv(4096)
             except socket.timeout:
                 continue
             except OSError:
@@ -126,7 +198,7 @@ class GameClient:
             except ProtocolError:
                 break
         self._running = False
-        if self.on_disconnected is not None:
+        if self.on_disconnected is not None and not self._suppress_disconnect:
             self.on_disconnected()
 
     def _handle(self, message):
@@ -157,11 +229,16 @@ class GameClient:
         # SERVER_WELCOME after connect: ignore (already handled)
 
     # ------------------------------------------------------------------
-    def request(self, action, target_seat=None, timeout=5.0):
+    def request(self, action, target_seat=None, item_id=_UNSET, timeout=5.0):
         """Send an ACTION and wait for the server's RESULT."""
+        if self.role == "spectator":
+            return {"ok": False, "code": "SPECTATOR_READ_ONLY",
+                    "error": "spectators can only watch"}
         payload = {"action": action}
         if target_seat is not None:
             payload["target_seat"] = target_seat
+        if item_id is not _UNSET:
+            payload["item_id"] = item_id
         with self._lock:
             self._last_result = None
             self._last_error = None
@@ -182,28 +259,40 @@ class GameClient:
     def shoot(self):
         return self.request("shoot")
 
+    def use_item(self, item_id):
+        return self.request("use_item", item_id=item_id)
+
+    def shop_pick(self, item_id):
+        # None means "pass" in the between-hand shop.
+        return self.request("shop_pick", item_id=item_id)
+
     def leave(self):
         """Politely leave the lobby (server drops the seat)."""
-        if self._sock is not None:
+        if self._sock is not None and self._running:
             self._send(CLIENT_LEAVE, {})
         self.close()
 
     def close(self):
         self._running = False
+        self._close_socket()
+        if self._recv_thread is not None:
+            self._recv_thread.join(timeout=2.0)
+            self._recv_thread = None
+
+    def _close_socket(self):
         if self._sock is not None:
             try:
                 self._sock.close()
             except OSError:
                 pass
             self._sock = None
-        if self._recv_thread is not None:
-            self._recv_thread.join(timeout=2.0)
-            self._recv_thread = None
 
     # ------------------------------------------------------------------
     def _send(self, kind, payload):
         message = dict(payload)
         message["kind"] = kind
+        if self._sock is None:
+            return
         try:
             self._sock.sendall(protocol.encode(message))
         except OSError:
