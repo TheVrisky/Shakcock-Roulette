@@ -47,9 +47,11 @@ class TurnManager:
         return None  # pragma: no cover - unreachable
 
     def remove_seat(self, seat, status_of):
-        """Drop a seat from the cycle (player died / disconnected).
+        """Mark a seat as unavailable until the next match.
 
-        If it was the current seat, the turn moves to the next alive seat.
+        The seat stays in ``order`` so the cycle keeps its shape (the
+        legacy behaviour used by deaths). If it was the current seat, the
+        turn moves to the next alive seat.
         """
         seat = int(seat)
         if seat not in self.order:
@@ -57,4 +59,30 @@ class TurnManager:
         was_current = (seat == self._current)
         if was_current:
             return self.advance(status_of)
+        return self._current
+
+    def drop_seat(self, seat, status_of):
+        """Physically remove a seat from the turn cycle (stage 10).
+
+        Used when a disconnected player is removed for good, so the seat
+        cannot reappear in the next hand. If the dropped seat owned the
+        turn, the next alive seat in table order takes over.
+        """
+        seat = int(seat)
+        if seat not in self.order:
+            return self._current
+        idx = self.order.index(seat)
+        was_current = (seat == self._current)
+        self.order.remove(seat)
+        if not self.order:
+            self._current = None
+            return None
+        if was_current:
+            for step in range(len(self.order)):
+                candidate = self.order[(idx + step) % len(self.order)]
+                if status_of(candidate):
+                    self._current = candidate
+                    return candidate
+            self._current = None
+            return None
         return self._current
