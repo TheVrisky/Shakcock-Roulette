@@ -285,6 +285,19 @@ def test_force_end_turn_passes_turn():
     assert any("تمام شد" in t for t in texts)
 
 
+def test_force_end_turn_clears_pending_target():
+    mm = make_manager()
+    mm.start_match(["a", "b"])
+    starter = mm.state.turns.current_seat
+    target = next(seat for seat in sorted(mm.state.players) if seat != starter)
+    mm.select_target(starter, target)
+    assert mm.state.current_target_seat == target
+
+    mm.force_end_turn()
+
+    assert mm.state.current_target_seat is None
+
+
 # ----------------------------------------------------------------------
 # Next match / restart
 # ----------------------------------------------------------------------

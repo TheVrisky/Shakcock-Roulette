@@ -11,8 +11,8 @@ Output:
     dist/ShakcockRoulette/    run ShakcockRoulette(.exe) from there
 
 Notes:
-    - data/ (settings, history, blacklist) is created next to the
-      executable on first run, so users keep their data across runs.
+    - data/ (settings, history, blacklist, profiles) is created next to
+      the executable on first run, so users keep their data across runs.
     - The frontend is bundled read-only; editing it requires a rebuild.
 """
 

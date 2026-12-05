@@ -45,3 +45,8 @@ const UI = (function () {
 
   return { $, $$, showPage, toast, setConnStatus };
 })();
+
+/* Classic scripts share global lexical bindings, but window.X is only
+   defined for var/function declarations. Expose the helpers explicitly so
+   feature checks like `if (window.SFX)` work in every browser. */
+window.UI = UI;

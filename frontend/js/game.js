@@ -4,6 +4,12 @@
 const Game = (function () {
   const $ = (sel, root) => (root || document).querySelector(sel);
 
+  /* Stage 9: avatar id -> emoji glyph (offline fallback for the table). */
+  const AVATAR_GLYPHS = {
+    fox: "🦊", owl: "🦉", cat: "🐱", robot: "🤖",
+    ghost: "👻", skull: "💀", clown: "🤡", diamond: "💎",
+  };
+
   /* Persian messages for engine error codes (engine messages are English). */
   const ERROR_TEXT = {
     NOT_YOUR_TURN: "الان نوبت این بازیکن نیست",
@@ -20,6 +26,17 @@ const Game = (function () {
     UNKNOWN_PLAYER: "این بازیکن وجود ندارد",
     PLAYER_DEAD: "این بازیکن حذف شده است",
     NOT_ALLOWED: "این کار فقط از سمت میزبان ممکن است",
+    UNKNOWN_ITEM: "این آیتم وجود ندارد",
+    ITEM_NOT_OWNED: "این آیتم در انبار شما نیست",
+    FULL_HEALTH: "قلب‌های شما پر است",
+    ALREADY_SAWED: "لوله قبلاً بُریده شده است",
+    LOOP_ACTIVE: "لوپ از قبل فعال است",
+    NO_MAGAZINE: "خشابی وجود ندارد",
+    NO_SHOP: "فروشگاه باز نیست",
+    ALREADY_PICKED: "قبلاً انتخاب کرده‌اید",
+    ITEM_NOT_OFFERED: "این آیتم در پیشنهاد فروشگاه نیست",
+    INVENTORY_FULL: "انبار شما پر است",
+    SHOP_INCOMPLETE: "هنوز همه بازیکنان انتخاب نکرده‌اند",
   };
 
   /* Event kind -> announcement board styling */
@@ -29,8 +46,19 @@ const Game = (function () {
     MATCH_FINISHED: "ev-good",
     SHELL_LIVE: "ev-bad",
     PLAYER_DIED: "ev-bad",
+    PLAYER_REVIVED: "ev-good",
+    PLAYER_DISCONNECTED: "ev-bad",
     TURN_CHANGED: "ev-warn",
     TARGET_SELECTED: "ev-warn",
+    MAGNIFIER_USED: "ev-warn",
+    BEER_USED: "ev-warn",
+    CIGARETTES_USED: "ev-good",
+    KNIFE_USED: "ev-warn",
+    LOOP_USED: "ev-warn",
+    PILLS_USED: "ev-warn",
+    SHOP_OPENED: "ev-good",
+    SHOP_PICKED: "ev-good",
+    SHOP_SKIPPED: "ev-warn",
   };
 
   function bridgeReady() {
@@ -104,9 +132,35 @@ const Game = (function () {
   let botGen = 0;
   let shotDelayTimer = null;
 
+  /* Stage 7: who is "me"?
+   * - local hotseat: null -> follow state.turn_seat (pass the device)
+   * - test room:    1    -> the human seat
+   * - host/client:  the network seat assigned by the server */
+  let viewerSeat = null;
+  let role = "local"; // local | test | host | client | spectator
+
+  function isSpectator() {
+    return role === "spectator";
+  }
+
+  function setViewerSeat(seat) {
+    viewerSeat = (seat === null || seat === undefined) ? null : Number(seat);
+  }
+
+  function setRole(nextRole) {
+    role = nextRole || "local";
+  }
+
   function setTestMode(on) {
     testMode = !!on;
-    if (on) humanSeat = 1;
+    if (on) {
+      humanSeat = 1;
+      viewerSeat = 1;
+      role = "test";
+    } else if (role === "test") {
+      viewerSeat = null;
+      role = "local";
+    }
   }
 
   function cancelBotLoop() {
@@ -164,11 +218,27 @@ const Game = (function () {
       const tag = document.createElement("div");
       tag.className = "seat-tag";
 
+      const avatarGlyph = AVATAR_GLYPHS[player.avatar];
+      if (avatarGlyph) {
+        const avatar = document.createElement("div");
+        avatar.className = "seat-avatar";
+        avatar.textContent = avatarGlyph;
+        avatar.title = "آواتار " + player.name;
+        card.appendChild(avatar);
+      }
       card.appendChild(name);
       card.appendChild(hearts);
+      if (Number(player.lives) > 0) {
+        const lives = document.createElement("div");
+        lives.className = "seat-lives";
+        lives.textContent = "✚ " + player.lives;
+        lives.title = "جان‌های اضافه";
+        card.appendChild(lives);
+      }
       card.appendChild(tag);
       seat.appendChild(card);
 
+      if (isSpectator()) seat.classList.add("read-only");
       const dead = player.status === "DEAD";
       if (dead) seat.classList.add("dead");
       else seat.classList.add("alive");
@@ -206,6 +276,11 @@ const Game = (function () {
       const winner = playerBySeat(state, state.winner_seat);
       phaseLabel.textContent = "مسابقه تمام شد";
       turnLabel.textContent = "برنده: " + (winner ? winner.name : "—");
+      magLabel.textContent = "";
+      targetLabel.textContent = "";
+    } else if (state.phase === "SHOP") {
+      phaseLabel.textContent = "فروشگاه بین دست‌ها";
+      turnLabel.textContent = "یک آیتم برای دست بعد انتخاب کنید";
       magLabel.textContent = "";
       targetLabel.textContent = "";
     } else {
@@ -296,6 +371,10 @@ const Game = (function () {
     if (!el) return;
     const seconds = state.turn_seconds;
     if (state.phase !== "PLAYING" || !seconds || seconds <= 0) return;
+    // Only the authoritative side runs the turn clock: the host (or a
+    // local/test game) ends turns. Clients and spectators just observe the
+    // broadcast, otherwise every client would race to force the turn.
+    if (role === "client" || role === "spectator") return;
     if (testMode && state.turn_seat !== humanSeat) return; // bot thinking
     timerDeadline = Date.now() + seconds * 1000;
 
@@ -304,6 +383,8 @@ const Game = (function () {
       el.hidden = false;
       el.textContent = "⏱ " + left + " ثانیه";
       el.classList.toggle("turn-timer-low", left <= 5);
+      // stage 11: one warning beep at the 5-second mark
+      if (left === 5 && window.SFX) SFX.play("warning");
       if (left <= 0) {
         stopTurnTimer();
         forceEndTurn();
@@ -325,10 +406,40 @@ const Game = (function () {
     renderAnnouncements(state);
     updateGunAim(state);
     startTurnTimer(state);
+
+    // stage 10: spectators only observe
+    const badge = $("#spectator-badge");
+    if (badge) badge.classList.toggle("hidden", !isSpectator());
+
+    // stage 7: inventory (own seat in network/test, current turn in hotseat)
+    if (window.Items) {
+      const invSeat = viewerSeat != null ? viewerSeat : state.turn_seat;
+      const canUse = !isSpectator() && state.phase === "PLAYING" &&
+        state.turn_seat === invSeat &&
+        !(testMode && (botLoopRunning || state.turn_seat !== humanSeat));
+      Items.renderInventory(state, viewerSeat, {
+        canUse: canUse,
+        hidden: isSpectator(),
+        readOnly: isSpectator(),
+        onUse: useItem,
+      });
+      Items.renderShop(state, viewerSeat, role, {
+        onPick: shopPick,
+        onFinish: finishShop,
+      });
+    }
+
     maybeRunBots(state);
     const ended = state.phase === "MATCH_ENDED";
     // victory sound exactly once per phase transition
     if (ended && lastPhase !== "MATCH_ENDED" && window.SFX) SFX.play("win");
+    // stage 11: drive the background music scene from the game phase
+    if (window.Music) {
+      if (state.phase === "PLAYING") Music.play("game");
+      else if (state.phase === "SHOP") Music.play("shop");
+      else if (state.phase === "MATCH_ENDED") Music.play("victory");
+      else if (state.phase === "LOBBY") Music.play("lobby");
+    }
     lastPhase = state.phase;
     const overlay = $("#winner-overlay");
     if (overlay) {
@@ -340,6 +451,12 @@ const Game = (function () {
         overlay.classList.add("hidden");
       }
     }
+    // only the host / local player may start the next match or the shop
+    const canAdvance = role !== "client" && role !== "spectator";
+    const nextBtn = $("#btn-next-match");
+    const shopBtn = $("#btn-open-shop");
+    if (nextBtn) nextBtn.style.display = canAdvance ? "" : "none";
+    if (shopBtn) shopBtn.style.display = canAdvance ? "" : "none";
   }
 
   /* ------------------------------------------------------------------
@@ -380,13 +497,33 @@ const Game = (function () {
       render(res.state);
       return;
     }
+    // stage 7: a bot may use one item before its shot
+    if (res.item) {
+      const info = window.Items ? Items.def(res.item) : { name: res.item };
+      UI.toast(res.shooter + " از «" + info.name + "» استفاده کرد", "info");
+      if (window.SFX) SFX.play("item");
+    }
+    if (!res.shell) {
+      // item-only action (e.g. a pill ended the match)
+      render(res.state);
+      if (gen !== botGen) return;
+      if (res.bots_pending) {
+        setTimeout(() => botStepOnce(gen), BOT_STEP_DELAY);
+      } else {
+        botLoopRunning = false;
+      }
+      return;
+    }
     // show exactly what this one bot did
     if (res.shell === "LIVE") {
       flashSeat(res.target_seat, "hit-live", 900);
       if (window.SFX) SFX.play(res.target_died ? "death" : "shot");
+      const dmg = res.damage || 1;
+      const hurt = dmg > 1 ? dmg + " قلب" : "یک قلب";
       UI.toast(
         res.shooter + " به " + res.target + " شلیک کرد — " +
-        (res.target_died ? res.target + " حذف شد!" : res.target + " یک قلب از دست داد"),
+        (res.target_died ? res.target + " حذف شد!"
+                         : res.target + " " + hurt + " از دست داد"),
         "error"
       );
     } else {
@@ -414,11 +551,20 @@ const Game = (function () {
     setTimeout(() => seat.classList.remove(cls), ms || 700);
   }
 
+  function flashClass(el, cls, ms) {
+    if (!el) return;
+    el.classList.add(cls);
+    setTimeout(() => el.classList.remove(cls), ms || 700);
+  }
+
   async function onSeatClick(player) {
+    if (isSpectator()) return; // read-only: never send an action
     const state = lastState;
     if (!state || state.phase !== "PLAYING") return;
     const shooterSeat = state.turn_seat;
     if (player.status !== "ALIVE") return;
+    // in network play only the seat owner may act
+    if (viewerSeat != null && shooterSeat !== viewerSeat) return;
     // while the paced bot loop is resolving turns, clicks are ignored
     if (testMode && (botLoopRunning || shooterSeat !== humanSeat)) return;
 
@@ -444,10 +590,12 @@ const Game = (function () {
       if (result.shell === "LIVE") {
         flashSeat(result.target_seat, "hit-live", 1100);
         if (window.SFX) SFX.play(result.target_died ? "death" : "shot");
+        const dmg = result.damage || 1;
+        const hurt = dmg > 1 ? dmg + " قلب" : "یک قلب";
         UI.toast(
           result.target_died
             ? "شلیک واقعی! " + (target ? target.name : "") + " حذف شد!"
-            : "شلیک واقعی! " + (target ? target.name : "") + " یک قلب از دست داد",
+            : "شلیک واقعی! " + (target ? target.name : "") + " " + hurt + " از دست داد",
           "error"
         );
       } else {
@@ -475,6 +623,111 @@ const Game = (function () {
   }
 
   /* ------------------------------------------------------------------
+   * Stage 7: items and the between-hand shop
+   * ------------------------------------------------------------------ */
+  function showItemEffect(result, state, seat) {
+    const player = playerBySeat(state, seat);
+    const effect = result.effect;
+    if (effect === "MAGNIFIER") {
+      UI.toast("ذره‌بین: دو پوکه بعدی خشاب را دیدید", "info");
+    } else if (effect === "BEER") {
+      const label = result.ejected === "LIVE" ? "واقعی" : "مشقی";
+      UI.toast("بیر: یک فشنگ " + label +
+        (result.magazine_rebuilt ? " بیرون افتاد و خشاب نو شد" : " بیرون انداخته شد"),
+        "info");
+    } else if (effect === "CIGARETTES") {
+      UI.toast("سیگار سلامتی: " + (result.healed || 1) + " قلب بازگشت", "info");
+    } else if (effect === "KNIFE") {
+      UI.toast("چاقو: شلیک بعدی ۲ آسیب می‌زند", "info");
+    } else if (effect === "LOOP") {
+      UI.toast("لوپ: نوبت بعد از شلیک نزد " +
+        (player ? player.name : "شما") + " می‌ماند", "info");
+    } else if (effect === "PILLS") {
+      if (result.outcome === "HEAL") {
+        UI.toast("قرص: " + (result.healed || 2) + " قلب بازگشت", "info");
+      } else {
+        UI.toast("قرص: یک قلب از دست دادید", "error");
+      }
+    }
+  }
+
+  async function useItem(itemId) {
+    if (isSpectator()) return;
+    const state = lastState;
+    if (!state || state.phase !== "PLAYING") return;
+    const seat = viewerSeat != null ? viewerSeat : state.turn_seat;
+    if (state.turn_seat !== seat) {
+      UI.toast(ERROR_TEXT.NOT_YOUR_TURN, "error");
+      return;
+    }
+    if (testMode && (botLoopRunning || seat !== humanSeat)) return;
+    const res = await callGame("use_item", seat, itemId);
+    if (!res) return;
+    if (!res.ok) {
+      UI.toast(ERROR_TEXT[res.code] || res.error, "error");
+      if (res.state) render(res.state);
+      return;
+    }
+    const result = res.result || {};
+    if (result.private && window.Items) Items.showPrivate(result.private);
+    if (window.SFX) SFX.play("item");
+    // stage 11: heal / revive feedback + seat animation
+    if (result.effect === "CIGARETTES" || result.outcome === "HEAL") {
+      if (window.SFX) SFX.play("heal");
+      flashSeat(seat, "seat-heal", 900);
+    }
+    if (result.revived || result.target_revived) {
+      if (window.SFX) SFX.play("revive");
+      flashSeat(result.target_seat != null ? result.target_seat : seat,
+        "seat-heal", 1100);
+    }
+    if (res.state) showItemEffect(result, res.state, seat);
+    render(res.state);
+  }
+
+  async function shopPick(seat, itemId) {
+    if (isSpectator()) return;
+    const res = await callGame("shop_pick", seat, itemId);
+    if (!res) return;
+    if (!res.ok) {
+      UI.toast(ERROR_TEXT[res.code] || res.error, "error");
+      if (res.state) render(res.state);
+      return;
+    }
+    if (window.SFX) SFX.play("pick");
+    const overlay = document.querySelector("#shop-overlay");
+    if (overlay) {
+      const card = overlay.querySelector('.shop-card-mine');
+      if (card) flashClass(card, "shop-card-picked", 600);
+    }
+    render(res.state);
+  }
+
+  async function finishShop() {
+    if (isSpectator()) return;
+    const res = await callGame("finish_shop");
+    if (!res) return;
+    if (!res.ok) {
+      UI.toast(ERROR_TEXT[res.code] || res.error, "error");
+      return;
+    }
+    if (window.Items) Items.hideShop();
+    render(res.state);
+  }
+
+  async function openShop() {
+    if (role === "client" || isSpectator()) return;
+    if (window.SFX) SFX.play("shop");
+    const res = await callGame("open_shop");
+    if (!res) return;
+    if (!res.ok) {
+      UI.toast(ERROR_TEXT[res.code] || res.error, "error");
+      return;
+    }
+    render(res.state);
+  }
+
+  /* ------------------------------------------------------------------
    * Game page actions
    * ------------------------------------------------------------------ */
   async function refresh() {
@@ -483,6 +736,7 @@ const Game = (function () {
   }
 
   async function nextMatch() {
+    if (isSpectator()) return;
     const res = await callGame("prepare_next_match");
     if (!res) return;
     if (res.ok) render(res.state);
@@ -493,6 +747,7 @@ const Game = (function () {
     // stop the paced bot loop and leave test mode first
     cancelBotLoop();
     setTestMode(false);
+    if (window.Items) Items.hideAll();
     // network session (host server or client link): disconnect first, and
     // let network.js stop its pollers; local mode just resets the engine
     const lobby = await callGame("get_lobby");
@@ -502,6 +757,8 @@ const Game = (function () {
     } else {
       await callGame("reset_game");
     }
+    setViewerSeat(null);
+    setRole("local");
     const overlay = $("#winner-overlay");
     if (overlay) overlay.classList.add("hidden");
     UI.showPage("main-menu");
@@ -582,6 +839,10 @@ const Game = (function () {
     $("#btn-leave-game").addEventListener("click", openExitMenu);
     $("#btn-next-match").addEventListener("click", nextMatch);
     $("#btn-winner-menu").addEventListener("click", leaveGame);
+    const shopBtn = $("#btn-open-shop");
+    if (shopBtn) shopBtn.addEventListener("click", openShop);
+    const shopFinish = $("#btn-shop-finish");
+    if (shopFinish) shopFinish.addEventListener("click", finishShop);
     bindAnnounceToggle();
     bindExitMenu();
   }
@@ -600,5 +861,16 @@ const Game = (function () {
     init();
   }
 
-  return { render, refresh };
+  return {
+    render,
+    refresh,
+    setViewerSeat,
+    setRole,
+    setTestMode,
+    useItem,
+    openShop,
+    showItemEffect,
+  };
 })();
+
+window.Game = Game;

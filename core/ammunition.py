@@ -64,6 +64,17 @@ class Magazine:
             self.ensure_loaded()
         return self._shells[0]
 
+    def peek_many(self, count):
+        """Upcoming shells without consuming them (for the magnifier).
+
+        Returns at most `count` shells. The magazine is rebuilt first when
+        empty, exactly like a normal shot would do.
+        """
+        count = max(0, int(count))
+        if self.is_empty:
+            self.ensure_loaded()
+        return list(self._shells)[:count]
+
     def take(self):
         """Consume and return the next shell, or None if somehow empty."""
         if self.is_empty:

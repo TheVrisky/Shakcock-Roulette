@@ -264,3 +264,13 @@ body.no-animations *::after {
 @media (max-width: 560px) {
   .menu-grid { grid-template-columns: 1fr; }
 }
+
+/* ---------- Stage 11: respect the OS reduced-motion preference ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

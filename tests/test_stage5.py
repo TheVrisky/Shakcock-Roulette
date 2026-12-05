@@ -16,7 +16,7 @@ import pytest
 
 import config
 from bridge.api import ShakcockApi
-from bridge.tst_room import TestRoom, TestRoomError
+from bridge.tst_room import TestRoom, RoomError
 from core.ammunition import ShellType
 from network.client import GameClient, ClientError
 from network.server import GameServer
@@ -81,11 +81,11 @@ def test_room_start_builds_full_roster():
 
 def test_room_rejects_bad_bot_counts_and_empty_name():
     room = TestRoom()
-    with pytest.raises(TestRoomError):
+    with pytest.raises(RoomError):
         room.start("مهدی", 0)
-    with pytest.raises(TestRoomError):
+    with pytest.raises(RoomError):
         room.start("مهدی", 8)  # 1 human + 8 bots > 8 players
-    with pytest.raises(TestRoomError):
+    with pytest.raises(RoomError):
         room.start("  ", 2)
 
 

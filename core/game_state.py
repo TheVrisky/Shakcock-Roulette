@@ -7,6 +7,7 @@ class GamePhase(Enum):
     LOBBY = "LOBBY"
     PLAYING = "PLAYING"
     MATCH_ENDED = "MATCH_ENDED"
+    SHOP = "SHOP"
 
 
 class GameState:
@@ -21,6 +22,8 @@ class GameState:
         self.current_target_seat = None
         self.starter_seat = None   # starter of the current/last match
         self.winner_seat = None
+        # stage 7: {seat: {"offer": [item ids], "picked": item id/None/__SKIP__}}
+        self.shop = None
 
     # ------------------------------------------------------------------
     @property
@@ -35,7 +38,9 @@ class GameState:
 
     # ------------------------------------------------------------------
     def to_public_state(self, recent_events):
-        """Client-safe snapshot. Never includes magazine composition/counts."""
+        """Client-safe snapshot. Never includes magazine composition/counts
+        or the private results of a magnifier (those travel only in the
+        actor's action result)."""
         return {
             "phase": self.phase.value,
             "players": [p.to_public_dict() for p in
@@ -46,5 +51,7 @@ class GameState:
             "winner_seat": self.winner_seat,
             "magazine": self.magazine.to_public_dict() if self.magazine else None,
             "turn_seconds": self.settings.get("turn_time"),
+            "max_inventory": self.settings.get("max_inventory"),
+            "shop": self.shop,
             "events": [vars(e) for e in recent_events],
         }

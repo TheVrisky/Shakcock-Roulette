@@ -18,16 +18,32 @@ DISCOVERY_MAGIC = "shakcock-roulette"
 class DiscoveryAnnouncer:
     """Broadcasts the host server's presence until stopped."""
 
+    SAFE_META_KEYS = ("password_required", "spectators_enabled",
+                      "max_players", "max_spectators")
+
     def __init__(self, server_name, server_port, interval=None,
-                 target=None, bind_host="0.0.0.0"):
+                 target=None, bind_host="0.0.0.0", meta=None):
         self.server_name = server_name
         self.server_port = server_port
         self.interval = interval or config.DISCOVERY_BROADCAST_INTERVAL
         self.target = target or "<broadcast>"
         self.bind_host = bind_host
+        self.meta = dict(meta or {})
         self._sock = None
         self._thread = None
         self._running = False
+
+    def build_payload(self):
+        """Public announcement payload. Never includes the room password."""
+        payload = {
+            "magic": DISCOVERY_MAGIC,
+            "name": self.server_name,
+            "port": self.server_port,
+        }
+        for key in self.SAFE_META_KEYS:
+            if key in self.meta:
+                payload[key] = self.meta[key]
+        return payload
 
     def start(self):
         self._sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -43,11 +59,7 @@ class DiscoveryAnnouncer:
         self._thread.start()
 
     def _run(self):
-        payload = json.dumps({
-            "magic": DISCOVERY_MAGIC,
-            "name": self.server_name,
-            "port": self.server_port,
-        }).encode("utf-8")
+        payload = json.dumps(self.build_payload()).encode("utf-8")
         while self._running:
             try:
                 self._sock.sendto(payload, (self.target, config.DISCOVERY_PORT))
@@ -111,13 +123,29 @@ class DiscoveryListener:
             if not isinstance(info, dict) or info.get("magic") != DISCOVERY_MAGIC:
                 continue
             key = (addr[0], int(info.get("port", 0)))
+            entry = {
+                "name": str(info.get("name", "?")),
+                "port": key[1],
+                "ip": key[0],
+                "last_seen": time.time(),
+            }
+            # Stage 10: safe room flags for lock/spectator badges.
+            if "password_required" in info:
+                entry["password_required"] = bool(info.get("password_required"))
+            if "spectators_enabled" in info:
+                entry["spectators_enabled"] = bool(info.get("spectators_enabled"))
+            if "max_players" in info:
+                try:
+                    entry["max_players"] = int(info.get("max_players"))
+                except (TypeError, ValueError):
+                    pass
+            if "max_spectators" in info:
+                try:
+                    entry["max_spectators"] = int(info.get("max_spectators"))
+                except (TypeError, ValueError):
+                    pass
             with self._lock:
-                self._servers[key] = {
-                    "name": str(info.get("name", "?")),
-                    "port": key[1],
-                    "ip": key[0],
-                    "last_seen": time.time(),
-                }
+                self._servers[key] = entry
             self._prune()
 
     def _prune(self):

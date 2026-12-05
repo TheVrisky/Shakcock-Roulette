@@ -17,6 +17,7 @@ from core.event_manager import EventManager
 from core.game_state import GamePhase
 from core.match_manager import MatchError, MatchManager
 from storage import history as history_store
+from storage import profiles as profiles_store
 from storage import settings as settings_store
 
 
@@ -88,17 +89,39 @@ class GameController:
             history_store.record(names, winner=winner, mode=self.mode)
         except Exception:  # pragma: no cover - defensive
             pass
+        try:
+            # Local/test profile stats: only players whose names match a
+            # local profile are counted. This is deliberately host-local;
+            # network profile sync is a stage 10 concern.
+            participants = []
+            for seat in state.seat_order():
+                player = state.players[seat]
+                participants.append({
+                    "name": player.name,
+                    "won": seat == state.winner_seat,
+                    "revives_used": player.revives_used,
+                    "items_used": player.items_used,
+                    "shots_fired": player.shots_fired,
+                    "live_hits": player.live_hits,
+                    "damage_dealt": player.damage_dealt,
+                    "damage_taken": player.damage_taken,
+                    "kills": player.kills,
+                    "knife_kills": player.knife_kills,
+                })
+            profiles_store.record_match(participants, mode=self.mode)
+        except Exception:  # pragma: no cover - defensive
+            pass
 
     # ------------------------------------------------------------------
     # Lifecycle (mirrors the future client-side API)
     # ------------------------------------------------------------------
-    def start_local_match(self, names):
+    def start_local_match(self, names, avatars=None):
         try:
             settings = self.settings
             if settings is None:
                 settings = settings_store.load_settings()
             self.match = MatchManager(settings=settings, rng=self.rng, events=self.events)
-            self.match.start_match(names)
+            self.match.start_match(names, avatars=avatars)
             self._recorded = False  # new match, allow a fresh record
             return self._ok()
         except (MatchError, ValueError) as exc:
@@ -156,6 +179,64 @@ class GameController:
             payload = self._ok({"next_turn_seat": next_seat})
             self._maybe_record_match()
             return payload
+        except (MatchError, ValueError) as exc:
+            return self._fail(exc)
+        except Exception as exc:  # pragma: no cover - defensive
+            return self._fail(exc)
+
+    def remove_player(self, seat, reason="disconnected"):
+        """Stage 10: permanently remove a disconnected player.
+
+        The match is recorded before/after removal so a disconnect that
+        ends the match still lands in history and profile stats.
+        """
+        try:
+            self._maybe_record_match()
+            self._match().remove_player(seat, reason=reason)
+            self._maybe_record_match()
+            return self._ok()
+        except (MatchError, ValueError) as exc:
+            return self._fail(exc)
+        except Exception as exc:  # pragma: no cover - defensive
+            return self._fail(exc)
+
+    # ------------------------------------------------------------------
+    # Items + between-hand shop (stage 7)
+    # ------------------------------------------------------------------
+    def use_item(self, shooter_seat, item_id):
+        try:
+            result = self._match().use_item(shooter_seat, item_id)
+            payload = self._ok(result)
+            self._maybe_record_match()
+            return payload
+        except (MatchError, ValueError) as exc:
+            return self._fail(exc)
+        except Exception as exc:  # pragma: no cover - defensive
+            return self._fail(exc)
+
+    def open_shop(self):
+        try:
+            self._match().open_shop()
+            return self._ok()
+        except (MatchError, ValueError) as exc:
+            return self._fail(exc)
+        except Exception as exc:  # pragma: no cover - defensive
+            return self._fail(exc)
+
+    def shop_pick(self, seat, item_id):
+        try:
+            self._match().shop_pick(seat, item_id)
+            return self._ok()
+        except (MatchError, ValueError) as exc:
+            return self._fail(exc)
+        except Exception as exc:  # pragma: no cover - defensive
+            return self._fail(exc)
+
+    def finish_shop(self):
+        try:
+            self._match().finish_shop()
+            self._recorded = False
+            return self._ok()
         except (MatchError, ValueError) as exc:
             return self._fail(exc)
         except Exception as exc:  # pragma: no cover - defensive
