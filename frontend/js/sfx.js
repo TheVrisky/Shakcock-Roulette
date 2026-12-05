@@ -103,6 +103,48 @@ const SFX = (function () {
         note(660, 0.06, "sine", 0.05);
         note(440, 0.06, "sine", 0.05, 0.05);
         break;
+      case "item": // stage 7: item used — soft rising sparkle
+        note(620, 0.06, "sine", 0.055);
+        note(830, 0.07, "sine", 0.055, 0.06);
+        note(1040, 0.09, "sine", 0.05, 0.13);
+        break;
+      // --- stage 11: richer feedback palette ---
+      case "revive": // player back with lives: warm rising chord
+        note(392, 0.14, "triangle", 0.09);
+        note(523, 0.14, "triangle", 0.09, 0.1);
+        note(659, 0.22, "triangle", 0.1, 0.2);
+        break;
+      case "heal": // cigarettes / pills heal: soft bell
+        note(784, 0.1, "sine", 0.06);
+        note(988, 0.14, "sine", 0.06, 0.09);
+        break;
+      case "shop": // between-hand shop opens: two-note pop
+        note(523, 0.08, "triangle", 0.06);
+        note(784, 0.1, "triangle", 0.06, 0.08);
+        break;
+      case "pick": // item chosen in shop: crisp click-up
+        note(880, 0.04, "square", 0.05);
+        note(1174, 0.06, "square", 0.045, 0.04);
+        break;
+      case "achievement": // achievement unlocked: little fanfare
+        note(659, 0.1, "square", 0.07);
+        note(784, 0.1, "square", 0.07, 0.1);
+        note(988, 0.18, "square", 0.075, 0.2);
+        break;
+      case "reconnect": // reconnected: reassuring two-tone
+        note(440, 0.1, "sine", 0.06);
+        note(587, 0.14, "sine", 0.06, 0.1);
+        break;
+      case "spectator": // spectator joined: airy high tick
+        note(1318, 0.05, "sine", 0.04);
+        note(1568, 0.07, "sine", 0.04, 0.05);
+        break;
+      case "warning": // turn timer running low: short low beep
+        note(330, 0.1, "square", 0.05);
+        break;
+      case "page": // page navigation (optional): tiny blip
+        note(520, 0.03, "sine", 0.03);
+        break;
       default:
         break;
     }
@@ -139,3 +181,5 @@ const SFX = (function () {
 
   return { play, setEnabled, setVolume, getVolume, init, unlock };
 })();
+
+window.SFX = SFX;
