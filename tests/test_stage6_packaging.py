@@ -60,6 +60,7 @@ def test_frozen_mode_splits_assets_and_data(tmp_path, monkeypatch,
     assert config.SETTINGS_FILE == str(exe_dir / "data" / "settings.json")
     assert config.HISTORY_FILE == str(exe_dir / "data" / "match_history.json")
     assert config.BLACKLIST_FILE == str(exe_dir / "data" / "blacklist.json")
+    assert config.PROFILES_FILE == str(exe_dir / "data" / "profiles.json")
 
 
 def test_storage_writes_create_frozen_data_dir(tmp_path, monkeypatch,
